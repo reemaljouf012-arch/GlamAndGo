@@ -583,20 +583,47 @@ public class ShoppingCart extends JFrame {
     // ===================== Remove Product =====================
 
     private void removeProduct(Product product) {
+        JDialog dialog = new JDialog(this, "Remove item", true);
+        dialog.setUndecorated(true);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
-        int result = JOptionPane.showConfirmDialog(
-                this,
-                "Remove " + product.name + " from your cart?",
-                "Remove Product",
-                JOptionPane.YES_NO_OPTION
-        );
+        JPanel card = new JPanel(new BorderLayout(0, 12));
+        card.setBackground(PINK_50);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(PINK_300),
+                new EmptyBorder(24, 28, 24, 28)
+        ));
 
-        if (result == JOptionPane.YES_OPTION) {
+        card.add(label("Remove item?", heading(25f), PINK_950), BorderLayout.NORTH);
+        card.add(label("Remove " + product.name + " from your cart?",
+                text(16f), PINK_800), BorderLayout.CENTER);
 
+        PillButton cancel = new PillButton("Cancel", 15f, 20, 9)
+                .style(Color.WHITE, PINK_800, PINK_300, PINK_100);
+        cancel.addActionListener(e -> dialog.dispose());
+
+        PillButton remove = new PillButton("Remove", 15f, 20, 9)
+                .style(PINK_800, Color.WHITE, null, PINK_950);
+        remove.addActionListener(e -> {
             ProductDetails.cart.remove(product);
-
             refreshCart();
-        }
+            dialog.dispose();
+        });
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.setBorder(new EmptyBorder(8, 0, 0, 0));
+        buttons.add(cancel);
+        buttons.add(remove);
+        card.add(buttons, BorderLayout.SOUTH);
+
+        dialog.setContentPane(card);
+        dialog.getRootPane().setDefaultButton(cancel);
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+                KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
     }
 
     // ===================== Checkout =====================

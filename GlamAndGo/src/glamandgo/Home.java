@@ -308,6 +308,12 @@ public class Home extends JFrame {
                 dispose();
                 break;
 
+            case "Appointments":
+            case "My Appointments":
+                new MyAppointments().setVisible(true);
+                dispose();
+                break;
+
             // My Account Navigation
             case "My Account":
                 new MyAccount().setVisible(true);
@@ -315,10 +321,10 @@ public class Home extends JFrame {
                 break;
             
             default:
-                JOptionPane.showMessageDialog(
+                GlamDialog.showMessage(
                         this,
-                        "\"" + page + "\" page is not connected yet.",
-                        "Glam & Go",
+                        "Page Unavailable",
+                        "The " + page + " page is not connected yet.",
                         JOptionPane.INFORMATION_MESSAGE
                 );
         }
@@ -778,8 +784,12 @@ public class Home extends JFrame {
 
         if (userName == null || userName.trim().isEmpty()) {
 
-            showReviewMessage("Login Required", "Login Required",
-                    "Please log in to your account before adding a review.", "Got It");
+            GlamDialog.showMessage(
+                    this,
+                    "Login Required",
+                    "Please log in to your account before adding a review.",
+                    JOptionPane.WARNING_MESSAGE
+            );
 
             return;
         }
@@ -841,15 +851,7 @@ public class Home extends JFrame {
         form.add(Box.createVerticalStrut(7));
         form.add(commentScroll);
 
-        int result = JOptionPane.showConfirmDialog(
-                this,
-                form,
-                "Share Your Experience",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (result != JOptionPane.OK_OPTION) {
+        if (!showReviewForm(form)) {
             return;
         }
 
@@ -857,10 +859,10 @@ public class Home extends JFrame {
 
         if (comment.isEmpty()) {
 
-            JOptionPane.showMessageDialog(
+            GlamDialog.showMessage(
                     this,
-                    "Please write your review before submitting.",
                     "Empty Review",
+                    "Please write your review before submitting.",
                     JOptionPane.WARNING_MESSAGE
             );
 
@@ -876,8 +878,12 @@ public class Home extends JFrame {
         reviewsGrid.revalidate();
         reviewsGrid.repaint();
 
-        showReviewMessage("Review Submitted", "Thank You!",
-                    "Your review has been added successfully.<br><br>We appreciate your feedback.", "Done");
+        GlamDialog.showMessage(
+                this,
+                "Review Submitted",
+                "Your review has been added successfully.\n\nWe appreciate your feedback.",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 
     // ===================== Review Card =====================
@@ -943,40 +949,72 @@ public class Home extends JFrame {
         return card;
     }
 
-    private void showReviewMessage(String windowTitle, String title,
-            String message, String buttonText) {
-        JDialog dialog = new JDialog(this, windowTitle, true);
+    private boolean showReviewForm(JPanel form) {
+
+        JDialog dialog = new JDialog(this, "Share Your Experience", true);
+        dialog.setUndecorated(true);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setResizable(false);
+
         JPanel root = new JPanel();
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
         root.setBackground(Color.WHITE);
-        root.setBorder(new EmptyBorder(40, 35, 35, 35));
-        JLabel titleLabel = label(title, heading(38f), PINK_950);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        root.add(titleLabel);
-        root.add(Box.createVerticalStrut(25));
-        RoundedPanel messageCard = new RoundedPanel(24, PINK_50, true);
-        messageCard.setLayout(new BorderLayout());
-        int s = RoundedPanel.SH;
-        messageCard.setBorder(new EmptyBorder(s + 28, s + 25, s + 28, s + 25));
-        JLabel messageLabel = htmlLabel(message, 420, "center", text(18f), PINK_800);
-        messageLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        messageCard.add(messageLabel, BorderLayout.CENTER);
-        messageCard.setAlignmentX(Component.CENTER_ALIGNMENT);
-        root.add(messageCard);
-        root.add(Box.createVerticalStrut(30));
-        PillButton doneButton = new PillButton(buttonText, 17f, 35, 13)
+        root.setBorder(new EmptyBorder(30, 30, 28, 30));
+
+        JLabel title = label(
+                "Share Your Experience",
+                heading(30f),
+                PINK_950
+        );
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel subtitle = label(
+                "We would love to hear your feedback.",
+                text(15f),
+                PINK_800
+        );
+        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        form.setBackground(Color.WHITE);
+        form.setBorder(new EmptyBorder(18, 5, 12, 5));
+        form.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.setMaximumSize(new Dimension(460, 360));
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        buttons.setOpaque(false);
+
+        boolean[] submitted = {false};
+
+        PillButton cancelButton = new PillButton("Cancel", 15f, 28, 11)
+                .style(PINK_100, PINK_800, PINK_300, PINK_200);
+        cancelButton.addActionListener(e -> dialog.dispose());
+
+        PillButton submitButton = new PillButton("Submit Review", 15f, 28, 11)
                 .style(PINK_800, Color.WHITE, null, PINK_950);
-        doneButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        doneButton.addActionListener(e -> dialog.dispose());
-        root.add(doneButton);
+        submitButton.addActionListener(e -> {
+            submitted[0] = true;
+            dialog.dispose();
+        });
+
+        buttons.add(cancelButton);
+        buttons.add(submitButton);
+
+        root.add(title);
+        root.add(Box.createVerticalStrut(7));
+        root.add(subtitle);
+        root.add(Box.createVerticalStrut(14));
+        root.add(form);
+        root.add(Box.createVerticalStrut(12));
+        root.add(buttons);
+
         dialog.setContentPane(root);
-        dialog.getRootPane().setDefaultButton(doneButton);
+        dialog.getRootPane().setDefaultButton(submitButton);
         dialog.pack();
-        dialog.setSize(Math.max(580, dialog.getWidth()), dialog.getHeight() + 15);
+        dialog.setMinimumSize(new Dimension(540, dialog.getHeight()));
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
+
+        return submitted[0];
     }
 
     // ===================== Main =====================

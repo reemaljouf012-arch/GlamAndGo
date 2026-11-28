@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import java.awt.*;
@@ -66,6 +65,17 @@ public final class Theme {
 
     static Font text(float size) {
         return TEXT_FONT.deriveFont(Font.PLAIN, size);
+    }
+
+    // Font fallback for customer names
+    static Font nameFont(String value, float size) {
+        Font customFont = heading(size);
+
+        if (value == null || customFont.canDisplayUpTo(value) == -1) {
+            return customFont;
+        }
+
+        return new Font(Font.SANS_SERIF, Font.PLAIN, Math.round(size));
     }
 
     // ===================== Images =====================

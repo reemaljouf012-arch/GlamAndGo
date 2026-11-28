@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import java.awt.*;
@@ -76,7 +75,7 @@ public class Home extends JFrame {
             g.setColor(PINK_300);
             g.fill(new Ellipse2D.Float(0, 0, 51, 51));
             g.setColor(PINK_900);
-            g.setFont(heading(24f));
+            g.setFont(nameFont(letter, 24f));
 
             FontMetrics fm = g.getFontMetrics();
 
@@ -321,7 +320,7 @@ public class Home extends JFrame {
                 new MyAccount().setVisible(true);
                 dispose();
                 break;
-            
+
             default:
                 GlamDialog.showMessage(
                         this,
@@ -824,7 +823,7 @@ public class Home extends JFrame {
         form.setBorder(new EmptyBorder(12, 10, 12, 10));
 
         JLabel nameTitle = label("Your Name", text(14f), PINK_700);
-        JLabel nameValue = label(userName, heading(20f), PINK_900);
+        JLabel nameValue = label(userName, nameFont(userName, 20f), PINK_900);
 
         nameTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         nameValue.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -951,7 +950,7 @@ public class Home extends JFrame {
         header.add(new Avatar(name), BorderLayout.WEST);
 
         header.add(
-                label(name, heading(20f), PINK_900),
+                label(name, nameFont(name, 20f), PINK_900),
                 BorderLayout.CENTER
         );
 

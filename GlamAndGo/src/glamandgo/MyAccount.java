@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import java.awt.*;
@@ -73,7 +72,7 @@ public class MyAccount extends JFrame {
                 g.fillOval(0, 0, size, size);
 
                 g.setColor(PINK_900);
-                g.setFont(heading(38f));
+                g.setFont(nameFont(name.substring(0, 1).toUpperCase(), 38f));
 
                 String letter = name.substring(0, 1).toUpperCase();
                 FontMetrics fm = g.getFontMetrics();
@@ -92,7 +91,7 @@ public class MyAccount extends JFrame {
         avatar.setOpaque(false);
 
         JPanel info = vbox();
-        info.add(label(name, heading(30f), PINK_900));
+        info.add(label(name, nameFont(name, 30f), PINK_900));
         info.add(Box.createVerticalStrut(5));
         info.add(label(email, text(16f), PINK_700));
         info.add(Box.createVerticalStrut(9));

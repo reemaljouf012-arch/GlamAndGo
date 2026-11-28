@@ -1,3 +1,4 @@
+
 package glamandgo;
 
 import java.awt.*;
@@ -33,13 +34,23 @@ public class AdminDashboard extends JFrame {
             new ArrayList<>();
 
     private final List<Integer> appointmentIds = new ArrayList<>();
+
     private JLabel totalInventory, lowInventory, outInventory;
+
     private JTable appointmentsTable;
     private DefaultTableModel appointmentsModel;
 
     private JTable employeesTable;
     private JTable servicesTable;
     private JTable productsTable;
+
+    private DefaultTableModel employeesModel;
+    private DefaultTableModel servicesModel;
+    private DefaultTableModel productsModel;
+
+    private final List<Map<String, Object>> employeeRows = new ArrayList<>();
+    private final List<Map<String, Object>> serviceRows = new ArrayList<>();
+    private final List<Map<String, Object>> productRows = new ArrayList<>();
 
     private JLabel appointmentsCount;
     private JLabel employeesCount;
@@ -61,6 +72,7 @@ public class AdminDashboard extends JFrame {
         if (!UserAccount.isAdmin()) {
             throw new IllegalStateException("Administrator login required.");
         }
+
         buildPages();
         showPage("Overview");
     }
@@ -69,19 +81,13 @@ public class AdminDashboard extends JFrame {
 
     private JComponent buildSidebar() {
 
-        sidebar.setLayout(
-                new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(DARK);
         sidebar.setPreferredSize(new Dimension(255, 850));
-        sidebar.setBorder(
-                new EmptyBorder(30, 20, 25, 20));
+        sidebar.setBorder(new EmptyBorder(30, 20, 25, 20));
 
-        JLabel logo = label(
-                "Glam & Go", heading(29), PINK_50);
-
-        JLabel adminLabel = label(
-                "ADMIN PANEL", text(11), PINK_300);
+        JLabel logo = label("Glam & Go", heading(29), PINK_50);
+        JLabel adminLabel = label("ADMIN PANEL", text(11), PINK_300);
 
         logo.setAlignmentX(Component.LEFT_ALIGNMENT);
         adminLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -91,9 +97,7 @@ public class AdminDashboard extends JFrame {
         sidebar.add(adminLabel);
         sidebar.add(Box.createVerticalStrut(45));
 
-        JLabel menuLabel = label(
-                "WORKSPACE", text(11), PINK_400);
-
+        JLabel menuLabel = label("WORKSPACE", text(11), PINK_400);
         menuLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         sidebar.add(menuLabel);
@@ -109,8 +113,7 @@ public class AdminDashboard extends JFrame {
 
         JPanel bottom = new JPanel();
         bottom.setOpaque(false);
-        bottom.setLayout(
-                new BoxLayout(bottom, BoxLayout.Y_AXIS));
+        bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
 
         JLabel brand = label(
                 "BEAUTY IN EVERY DETAIL",
@@ -138,8 +141,7 @@ public class AdminDashboard extends JFrame {
 
     private void addNavigationButton(String name) {
 
-        PillButton button = new PillButton(
-                name, 15, 18, 13);
+        PillButton button = new PillButton(name, 15, 18, 13);
 
         button.setHorizontalAlignment(SwingConstants.LEFT);
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -147,7 +149,6 @@ public class AdminDashboard extends JFrame {
         button.setPreferredSize(new Dimension(215, 48));
 
         styleNavigationButton(button, false);
-
         button.addActionListener(e -> showPage(name));
 
         navigationButtons.add(button);
@@ -160,19 +161,9 @@ public class AdminDashboard extends JFrame {
             PillButton button, boolean selected) {
 
         if (selected) {
-            button.style(
-                    PINK_300,
-                    DARK,
-                    null,
-                    PINK_200
-            );
+            button.style(PINK_300, DARK, null, PINK_200);
         } else {
-            button.style(
-                    null,
-                    PINK_100,
-                    null,
-                    PINK_800
-            );
+            button.style(null, PINK_100, null, PINK_800);
         }
     }
 
@@ -184,15 +175,12 @@ public class AdminDashboard extends JFrame {
         main.setBackground(PAGE_BG);
 
         JPanel header = new JPanel(new BorderLayout());
-
         header.setBackground(Color.WHITE);
-        header.setBorder(
-                new EmptyBorder(24, 38, 22, 38));
+        header.setBorder(new EmptyBorder(24, 38, 22, 38));
 
         JPanel titleGroup = new JPanel();
         titleGroup.setOpaque(false);
-        titleGroup.setLayout(
-                new BoxLayout(titleGroup, BoxLayout.Y_AXIS));
+        titleGroup.setLayout(new BoxLayout(titleGroup, BoxLayout.Y_AXIS));
 
         pageTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         pageSubtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -201,12 +189,9 @@ public class AdminDashboard extends JFrame {
         titleGroup.add(Box.createVerticalStrut(5));
         titleGroup.add(pageSubtitle);
 
-        JLabel adminBadgeText = label(
-                "ADMIN", text(13), PINK_800);
+        JLabel adminBadgeText = label("ADMIN", text(13), PINK_800);
 
-        RoundedPanel badge = new RoundedPanel(
-                30, PINK_50, false);
-
+        RoundedPanel badge = new RoundedPanel(30, PINK_50, false);
         badge.setLayout(new GridBagLayout());
         badge.setBorder(new EmptyBorder(7, 18, 7, 18));
         badge.add(adminBadgeText);
@@ -246,7 +231,6 @@ public class AdminDashboard extends JFrame {
     private void showPage(String page) {
 
         cardLayout.show(contentPanel, page);
-
         pageTitle.setText(page);
 
         switch (page) {
@@ -278,8 +262,15 @@ public class AdminDashboard extends JFrame {
                 break;
         }
 
-        if ("Overview".equals(page)) refreshStatistics();
-        if ("Employees".equals(page) || "Services".equals(page) || "Products".equals(page)) refreshCatalog(page);
+        if ("Overview".equals(page)) {
+            refreshStatistics();
+        }
+
+        if ("Employees".equals(page)
+                || "Services".equals(page)
+                || "Products".equals(page)) {
+            refreshCatalog(page);
+        }
 
         for (PillButton button : navigationButtons) {
             styleNavigationButton(
@@ -296,12 +287,9 @@ public class AdminDashboard extends JFrame {
         JPanel page = pageContainer();
 
         JPanel welcome = new JPanel();
-        welcome.setLayout(
-                new BoxLayout(welcome, BoxLayout.Y_AXIS));
-
+        welcome.setLayout(new BoxLayout(welcome, BoxLayout.Y_AXIS));
         welcome.setBackground(PINK_50);
-        welcome.setBorder(
-                new EmptyBorder(35, 30, 35, 30));
+        welcome.setBorder(new EmptyBorder(35, 30, 35, 30));
 
         JLabel welcomeTitle = label(
                 "Your Salon at a Glance",
@@ -325,9 +313,7 @@ public class AdminDashboard extends JFrame {
         page.add(welcome);
         page.add(Box.createVerticalStrut(25));
 
-        JPanel stats = new JPanel(
-                new GridLayout(1, 4, 15, 15));
-
+        JPanel stats = new JPanel(new GridLayout(1, 4, 15, 15));
         stats.setOpaque(false);
 
         appointmentsCount = new JLabel();
@@ -366,18 +352,11 @@ public class AdminDashboard extends JFrame {
         page.add(stats);
         page.add(Box.createVerticalStrut(30));
 
-        JLabel sectionTitle = label(
-                "Quick Access",
-                heading(23),
-                DARK
-        );
-
+        JLabel sectionTitle = label("Quick Access", heading(23), DARK);
         page.add(sectionTitle);
         page.add(Box.createVerticalStrut(15));
 
-        JPanel quickAccess = new JPanel(
-                new GridLayout(1, 3, 15, 15));
-
+        JPanel quickAccess = new JPanel(new GridLayout(1, 3, 15, 15));
         quickAccess.setOpaque(false);
 
         quickAccess.add(buildQuickCard(
@@ -419,26 +398,17 @@ public class AdminDashboard extends JFrame {
             String description,
             String number) {
 
-        RoundedPanel card = new RoundedPanel(
-                20, Color.WHITE, true);
+        RoundedPanel card = new RoundedPanel(20, Color.WHITE, true);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(new EmptyBorder(20, 18, 20, 18));
 
-        card.setLayout(
-                new BoxLayout(card, BoxLayout.Y_AXIS));
-
-        card.setBorder(
-                new EmptyBorder(20, 18, 20, 18));
-
-        JLabel index = label(
-                number, text(12), PINK_500);
-
-        JLabel headingLabel = label(
-                title, text(14), MUTED);
+        JLabel index = label(number, text(12), PINK_500);
+        JLabel headingLabel = label(title, text(14), MUTED);
 
         value.setFont(heading(31));
         value.setForeground(DARK);
 
-        JLabel detail = label(
-                description, text(12), PINK_600);
+        JLabel detail = label(description, text(12), PINK_600);
 
         for (JComponent component : new JComponent[]{
                 index, headingLabel, value, detail
@@ -463,17 +433,11 @@ public class AdminDashboard extends JFrame {
             String buttonText,
             Runnable action) {
 
-        RoundedPanel card = new RoundedPanel(
-                20, Color.WHITE, true);
+        RoundedPanel card = new RoundedPanel(20, Color.WHITE, true);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(new EmptyBorder(22, 20, 22, 20));
 
-        card.setLayout(
-                new BoxLayout(card, BoxLayout.Y_AXIS));
-
-        card.setBorder(
-                new EmptyBorder(22, 20, 22, 20));
-
-        JLabel headingLabel = label(
-                title, heading(21), DARK);
+        JLabel headingLabel = label(title, heading(21), DARK);
 
         JLabel desc = htmlLabel(
                 description,
@@ -483,15 +447,8 @@ public class AdminDashboard extends JFrame {
                 MUTED
         );
 
-        PillButton button = new PillButton(
-                buttonText, 13, 17, 9);
-
-        button.style(
-                PINK_800,
-                Color.WHITE,
-                null,
-                PINK_900
-        );
+        PillButton button = new PillButton(buttonText, 13, 17, 9);
+        button.style(PINK_800, Color.WHITE, null, PINK_900);
 
         headingLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         desc.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -509,15 +466,33 @@ public class AdminDashboard extends JFrame {
     }
 
     private void refreshStatistics() {
+
         if (appointmentsCount == null) return;
+
         try {
             Map<String, Object> stats = DatabaseManager.getDashboardStats();
-            appointmentsCount.setText(String.valueOf(stats.get("total_appointments")));
-            employeesCount.setText(String.valueOf(stats.get("total_employees")));
-            servicesCount.setText(String.valueOf(stats.get("total_services")));
-            productsCount.setText(String.valueOf(stats.get("total_products")));
+
+            appointmentsCount.setText(
+                    String.valueOf(stats.get("total_appointments")));
+
+            employeesCount.setText(
+                    String.valueOf(stats.get("total_employees")));
+
+            servicesCount.setText(
+                    String.valueOf(stats.get("total_services")));
+
+            productsCount.setText(
+                    String.valueOf(stats.get("total_products")));
+
         } catch (SQLException ex) {
-            for (JLabel value : new JLabel[]{appointmentsCount, employeesCount, servicesCount, productsCount}) value.setText("—");
+
+            for (JLabel value : new JLabel[]{
+                    appointmentsCount, employeesCount,
+                    servicesCount, productsCount
+            }) {
+                value.setText("—");
+            }
+
             databaseError(ex);
         }
     }
@@ -563,20 +538,17 @@ public class AdminDashboard extends JFrame {
         PillButton complete = new PillButton(
                 "Mark as Completed", 13, 18, 10);
 
-        complete.style(
-                PINK_800, Color.WHITE, null, PINK_900);
+        complete.style(PINK_800, Color.WHITE, null, PINK_900);
 
         PillButton cancel = new PillButton(
                 "Cancel Appointment", 13, 18, 10);
 
-        cancel.style(
-                Color.WHITE, PINK_800, PINK_300, PINK_100);
+        cancel.style(Color.WHITE, PINK_800, PINK_300, PINK_100);
 
         PillButton refresh = new PillButton(
                 "Refresh", 13, 18, 10);
 
-        refresh.style(
-                PINK_100, PINK_900, null, PINK_200);
+        refresh.style(PINK_100, PINK_900, null, PINK_200);
 
         complete.addActionListener(
                 e -> updateSelectedAppointment("Completed"));
@@ -597,34 +569,85 @@ public class AdminDashboard extends JFrame {
     }
 
     private void refreshAppointmentsTable() {
+
         if (appointmentsModel == null) return;
+
         appointmentsModel.setRowCount(0);
         appointmentIds.clear();
+
         try {
             for (Map<String, Object> row : DatabaseManager.getAllAppointments()) {
-                appointmentIds.add(((Number) row.get("appointment_id")).intValue());
-                appointmentsModel.addRow(new Object[]{row.get("service_name"), row.get("employee_name"), row.get("appointment_date"), row.get("appointment_time"), row.get("status")});
+
+                appointmentIds.add(
+                        ((Number) row.get("appointment_id")).intValue());
+
+                appointmentsModel.addRow(new Object[]{
+                    row.get("service_name"),
+                    row.get("employee_name"),
+                    row.get("appointment_date"),
+                    row.get("appointment_time"),
+                    row.get("status")
+                });
             }
-        } catch (SQLException ex) { databaseError(ex); }
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+
         refreshStatistics();
     }
 
     private void updateSelectedAppointment(String newStatus) {
+
         if (!UserAccount.isAdmin()) return;
+
         int selected = appointmentsTable.getSelectedRow();
-        if (selected < 0) { showMessage("Please select an appointment first.", "No Appointment Selected"); return; }
-        int row = appointmentsTable.convertRowIndexToModel(selected);
-        if (row >= appointmentIds.size()) return;
-        if (!"Upcoming".equals(appointmentsModel.getValueAt(row, 4))) {
-            showMessage("Only upcoming appointments can be updated.", "Status Unchanged"); return;
+
+        if (selected < 0) {
+            showMessage(
+                    "Please select an appointment first.",
+                    "No Appointment Selected");
+            return;
         }
+
+        int row = appointmentsTable.convertRowIndexToModel(selected);
+
+        if (row >= appointmentIds.size()) return;
+
+        if (!"Upcoming".equals(appointmentsModel.getValueAt(row, 4))) {
+            showMessage(
+                    "Only upcoming appointments can be updated.",
+                    "Status Unchanged");
+            return;
+        }
+
         int id = appointmentIds.get(row);
-        if (!GlamDialog.confirm(this, "Confirm Status Update", "Change this appointment status to " + newStatus + "?", "Confirm", "Cancel")) return;
+
+        if (!GlamDialog.confirm(
+                this,
+                "Confirm Status Update",
+                "Change this appointment status to " + newStatus + "?",
+                "Confirm",
+                "Cancel")) {
+            return;
+        }
+
         try {
-            boolean updated = DatabaseManager.updateAppointmentStatus(id, newStatus);
+            boolean updated =
+                    DatabaseManager.updateAppointmentStatus(id, newStatus);
+
             refreshAppointmentsTable();
-            showMessage(updated ? "Appointment status updated successfully." : "Appointment is no longer available for this update.", updated ? "Update Successful" : "Status Unchanged");
-        } catch (SQLException ex) { databaseError(ex); }
+
+            showMessage(
+                    updated
+                            ? "Appointment status updated successfully."
+                            : "Appointment is no longer available for this update.",
+                    updated ? "Update Successful" : "Status Unchanged"
+            );
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
     }
 
     // ===================== Employees =====================
@@ -635,15 +658,17 @@ public class AdminDashboard extends JFrame {
 
         page.add(sectionHeader(
                 "Employee Directory",
-                "The beauty specialists currently listed in the application."
+                "Add, edit and manage your salon specialists."
         ));
 
-        page.add(Box.createVerticalStrut(22));
+        page.add(Box.createVerticalStrut(20));
 
-        DefaultTableModel model = new DefaultTableModel(
+        employeesModel = new DefaultTableModel(
                 new Object[]{
                     "Employee",
-                    "Specialty"
+                    "Specialty",
+                    "Category",
+                    "Phone"
                 }, 0
         ) {
             @Override
@@ -652,16 +677,17 @@ public class AdminDashboard extends JFrame {
             }
         };
 
-        employeesTable = createTable(model);
+        employeesTable = createTable(employeesModel);
 
         page.add(buildTablePanel(employeesTable));
-
         page.add(Box.createVerticalStrut(15));
 
-        page.add(label(
-                "Employee information is retrieved from the database.",
-                text(13),
-                MUTED
+        page.add(crudActions(
+                "Add Employee",
+                () -> addEmployee(),
+                () -> editEmployee(),
+                () -> deleteEmployee(),
+                () -> refreshCatalog("Employees")
         ));
 
         return page;
@@ -675,16 +701,17 @@ public class AdminDashboard extends JFrame {
 
         page.add(sectionHeader(
                 "Service Catalog",
-                "Services and prices currently listed in the application."
+                "Add, edit and manage salon services."
         ));
 
-        page.add(Box.createVerticalStrut(22));
+        page.add(Box.createVerticalStrut(20));
 
-        DefaultTableModel model = new DefaultTableModel(
+        servicesModel = new DefaultTableModel(
                 new Object[]{
                     "Service",
                     "Category",
-                    "Price"
+                    "Price",
+                    "Duration (min)"
                 }, 0
         ) {
             @Override
@@ -693,16 +720,17 @@ public class AdminDashboard extends JFrame {
             }
         };
 
-        servicesTable = createTable(model);
+        servicesTable = createTable(servicesModel);
 
         page.add(buildTablePanel(servicesTable));
-
         page.add(Box.createVerticalStrut(15));
 
-        page.add(label(
-                "Service information is retrieved from the database.",
-                text(13),
-                MUTED
+        page.add(crudActions(
+                "Add Service",
+                () -> addService(),
+                () -> editService(),
+                () -> deleteService(),
+                () -> refreshCatalog("Services")
         ));
 
         return page;
@@ -716,12 +744,12 @@ public class AdminDashboard extends JFrame {
 
         page.add(sectionHeader(
                 "Product Inventory",
-                "Review the products and stock quantities in the catalog."
+                "Add, edit and manage products and stock."
         ));
 
-        page.add(Box.createVerticalStrut(22));
+        page.add(Box.createVerticalStrut(20));
 
-        DefaultTableModel model = new DefaultTableModel(
+        productsModel = new DefaultTableModel(
                 new Object[]{
                     "Product",
                     "Category",
@@ -736,72 +764,783 @@ public class AdminDashboard extends JFrame {
             }
         };
 
-        productsTable = createTable(model);
+        productsTable = createTable(productsModel);
 
         page.add(buildTablePanel(productsTable));
-
         page.add(Box.createVerticalStrut(15));
 
         page.add(buildInventorySummary());
+        page.add(Box.createVerticalStrut(15));
+
+        page.add(crudActions(
+                "Add Product",
+                () -> addProduct(),
+                () -> editProduct(),
+                () -> deleteProduct(),
+                () -> refreshCatalog("Products")
+        ));
 
         return page;
     }
 
     private JComponent buildInventorySummary() {
+
         RoundedPanel summary = new RoundedPanel(18, PINK_50, false);
         summary.setLayout(new FlowLayout(FlowLayout.LEFT, 25, 16));
+
         totalInventory = inventoryLabel("Total products: —");
         lowInventory = inventoryLabel("Low stock: —");
         outInventory = inventoryLabel("Out of stock: —");
+
         summary.add(totalInventory);
         summary.add(lowInventory);
         summary.add(outInventory);
+
         return summary;
     }
 
     private JLabel inventoryLabel(String value) {
+        return label(value, text(14), PINK_800);
+    }
 
-        return label(
-                value,
-                text(14),
-                PINK_800
+    // ===================== CRUD UI Helpers =====================
+
+    private JPanel crudActions(
+            String addLabel,
+            Runnable add,
+            Runnable edit,
+            Runnable delete,
+            Runnable refresh) {
+
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        p.setOpaque(false);
+
+        PillButton a = new PillButton(addLabel, 13, 18, 10);
+        PillButton e = new PillButton("Edit Selected", 13, 18, 10);
+        PillButton d = new PillButton("Delete Selected", 13, 18, 10);
+        PillButton r = new PillButton("Refresh", 13, 18, 10);
+
+        a.style(PINK_800, Color.WHITE, null, PINK_900);
+        e.style(PINK_100, PINK_900, null, PINK_200);
+        d.style(Color.WHITE, PINK_800, PINK_300, PINK_100);
+        r.style(PINK_100, PINK_900, null, PINK_200);
+
+        a.addActionListener(x -> add.run());
+        e.addActionListener(x -> edit.run());
+        d.addActionListener(x -> delete.run());
+        r.addActionListener(x -> refresh.run());
+
+        p.add(a);
+        p.add(e);
+        p.add(d);
+        p.add(r);
+
+        return p;
+    }
+
+    private int num(Object o) {
+        return o instanceof Number ? ((Number) o).intValue() : 0;
+    }
+
+    private String money(Object o) {
+        return String.format(
+                java.util.Locale.US,
+                "SAR %.2f",
+                o instanceof Number ? ((Number) o).doubleValue() : 0
         );
     }
 
-    private void databaseError(SQLException ex) {
-        ex.printStackTrace();
-        GlamDialog.showMessage(this, "Database Error", "Unable to access the database. Please try again.", JOptionPane.ERROR_MESSAGE);
+    private JTextField tf(Object value) {
+        return new JTextField(value == null ? "" : String.valueOf(value), 20);
     }
 
-    private void refreshCatalog(String page) {
-        JTable table = "Employees".equals(page) ? employeesTable : "Services".equals(page) ? servicesTable : productsTable;
-        DefaultTableModel model = (DefaultTableModel) table.getModel();
-        model.setRowCount(0);
-        if ("Products".equals(page)) {
-            totalInventory.setText("Total products: —");
-            lowInventory.setText("Low stock: —");
-            outInventory.setText("Out of stock: —");
+    private JTextArea ta(Object value) {
+
+        JTextArea t = new JTextArea(
+                value == null ? "" : String.valueOf(value), 3, 20);
+
+        t.setLineWrap(true);
+        t.setWrapStyleWord(true);
+
+        return t;
+    }
+
+    private boolean required(String s) {
+        return s != null && !s.trim().isEmpty();
+    }
+
+    private int selected(JTable table, int size, String what) {
+
+        int v = table.getSelectedRow();
+
+        if (v < 0) {
+            showMessage(
+                    "Please select a " + what + " first.",
+                    "No Selection");
+            return -1;
         }
+
+        int m = table.convertRowIndexToModel(v);
+
+        return m < size ? m : -1;
+    }
+
+    private JComboBox<String> categoryBox(
+            List<Map<String, Object>> cats,
+            Object currentId) {
+
+        JComboBox<String> box = new JComboBox<>();
+        int selected = 0;
+
+        for (int i = 0; i < cats.size(); i++) {
+
+            Map<String, Object> c = cats.get(i);
+
+            box.addItem(String.valueOf(c.get("category_name")));
+
+            if (currentId != null
+                    && num(c.get("category_id")) == num(currentId)) {
+                selected = i;
+            }
+        }
+
+        if (box.getItemCount() > 0) {
+            box.setSelectedIndex(selected);
+        }
+
+        return box;
+    }
+
+    private int categoryId(
+            List<Map<String, Object>> cats,
+            JComboBox<String> box) {
+
+        int i = box.getSelectedIndex();
+
+        if (i < 0 || i >= cats.size()) {
+            throw new IllegalArgumentException("Choose a category.");
+        }
+
+        return num(cats.get(i).get("category_id"));
+    }
+
+    private JPanel formPanel(Object... pairs) {
+
+        JPanel p = new JPanel(new GridLayout(0, 2, 8, 8));
+
+        for (int i = 0; i < pairs.length; i += 2) {
+            p.add(new JLabel(String.valueOf(pairs[i])));
+            p.add((Component) pairs[i + 1]);
+        }
+
+        return p;
+    }
+
+    private boolean confirmForm(JPanel p, String title) {
+
+        return JOptionPane.showConfirmDialog(
+                this,
+                p,
+                title,
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        ) == JOptionPane.OK_OPTION;
+    }
+
+    // ===================== Employee CRUD =====================
+
+    private void addEmployee() {
+
         try {
-            if ("Employees".equals(page)) {
-                for (Map<String, Object> row : DatabaseManager.getEmployees())
-                    model.addRow(new Object[]{row.get("full_name"), row.get("specialty")});
-            } else if ("Services".equals(page)) {
-                for (Map<String, Object> row : DatabaseManager.getServices())
-                    model.addRow(new Object[]{row.get("service_name"), row.get("category_name"), String.format(java.util.Locale.US, "SAR %.2f", ((Number) row.get("price")).doubleValue())});
+
+            List<Map<String, Object>> cats =
+                    DatabaseManager.getServiceCategories();
+
+            if (cats.isEmpty()) {
+                showMessage("Add a service category first.", "No Categories");
+                return;
+            }
+
+            JComboBox<String> cat = categoryBox(cats, null);
+
+            JTextField name = tf("");
+            JTextField specialty = tf("");
+            JTextField phone = tf("");
+            JTextField image = tf("");
+
+            JTextArea desc = ta("");
+
+            JPanel form = formPanel(
+                    "Category", cat,
+                    "Full name", name,
+                    "Specialty", specialty,
+                    "Phone", phone,
+                    "Description", new JScrollPane(desc),
+                    "Image path", image
+            );
+
+            if (!confirmForm(form, "Add Employee")) return;
+
+            if (!required(name.getText()) || !required(specialty.getText())) {
+                showMessage(
+                        "Name and specialty are required.",
+                        "Missing Information");
+                return;
+            }
+
+            boolean ok = DatabaseManager.addEmployee(
+                    categoryId(cats, cat),
+                    name.getText().trim(),
+                    specialty.getText().trim(),
+                    phone.getText().trim(),
+                    desc.getText().trim(),
+                    image.getText().trim()
+            );
+
+            if (ok) {
+                refreshCatalog("Employees");
+                showMessage("Employee added successfully.", "Success");
             } else {
-                int low = 0, out = 0;
-                List<Map<String, Object>> rows = DatabaseManager.getProducts();
-                for (Map<String, Object> row : rows) {
-                    int stock = ((Number) row.get("quantity")).intValue();
-                    if (stock == 0) out++; else if (stock <= 5) low++;
-                    model.addRow(new Object[]{row.get("product_name"), row.get("category_name"), String.format(java.util.Locale.US, "SAR %.2f", ((Number) row.get("price")).doubleValue()), stock, row.get("sales_count")});
+                showMessage("Employee could not be added.", "Not Saved");
+            }
+
+        } catch (Exception ex) {
+            databaseError(
+                    ex instanceof SQLException
+                            ? (SQLException) ex
+                            : new SQLException(ex.getMessage())
+            );
+        }
+    }
+
+    private void editEmployee() {
+
+        int i = selected(employeesTable, employeeRows.size(), "employee");
+        if (i < 0) return;
+
+        Map<String, Object> row = employeeRows.get(i);
+
+        try {
+
+            List<Map<String, Object>> cats =
+                    DatabaseManager.getServiceCategories();
+
+            JComboBox<String> cat =
+                    categoryBox(cats, row.get("category_id"));
+
+            JTextField name = tf(row.get("full_name"));
+            JTextField specialty = tf(row.get("specialty"));
+            JTextField phone = tf(row.get("phone"));
+            JTextField image = tf(row.get("image_path"));
+
+            JTextArea desc = ta(row.get("description"));
+
+            JPanel form = formPanel(
+                    "Category", cat,
+                    "Full name", name,
+                    "Specialty", specialty,
+                    "Phone", phone,
+                    "Description", new JScrollPane(desc),
+                    "Image path", image
+            );
+
+            if (!confirmForm(form, "Edit Employee")) return;
+
+            if (!required(name.getText()) || !required(specialty.getText())) {
+                showMessage(
+                        "Name and specialty are required.",
+                        "Missing Information");
+                return;
+            }
+
+            boolean ok = DatabaseManager.updateEmployee(
+                    num(row.get("employee_id")),
+                    categoryId(cats, cat),
+                    name.getText().trim(),
+                    specialty.getText().trim(),
+                    phone.getText().trim(),
+                    desc.getText().trim(),
+                    image.getText().trim()
+            );
+
+            if (ok) {
+                refreshCatalog("Employees");
+                showMessage("Employee updated successfully.", "Success");
+            } else {
+                showMessage("No employee was updated.", "Not Updated");
+            }
+
+        } catch (Exception ex) {
+            databaseError(
+                    ex instanceof SQLException
+                            ? (SQLException) ex
+                            : new SQLException(ex.getMessage())
+            );
+        }
+    }
+
+    private void deleteEmployee() {
+
+        int i = selected(employeesTable, employeeRows.size(), "employee");
+        if (i < 0) return;
+
+        Map<String, Object> row = employeeRows.get(i);
+
+        if (!GlamDialog.confirm(
+                this,
+                "Delete Employee",
+                "Remove " + row.get("full_name") + " from the active list?",
+                "Delete",
+                "Cancel")) {
+            return;
+        }
+
+        try {
+
+            if (DatabaseManager.deleteEmployee(
+                    num(row.get("employee_id")))) {
+
+                refreshCatalog("Employees");
+                showMessage("Employee deleted.", "Success");
+
+            } else {
+                showMessage("Employee could not be deleted.", "Not Deleted");
+            }
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+    }
+
+    // ===================== Service CRUD =====================
+
+    private void addService() {
+
+        try {
+
+            List<Map<String, Object>> cats =
+                    DatabaseManager.getServiceCategories();
+
+            if (cats.isEmpty()) {
+                showMessage("Add a service category first.", "No Categories");
+                return;
+            }
+
+            JComboBox<String> cat = categoryBox(cats, null);
+
+            JTextField name = tf("");
+            JTextField price = tf("");
+            JTextField duration = tf("");
+
+            JTextArea desc = ta("");
+
+            JPanel form = formPanel(
+                    "Category", cat,
+                    "Service name", name,
+                    "Description", new JScrollPane(desc),
+                    "Price (SAR)", price,
+                    "Duration (minutes)", duration
+            );
+
+            if (!confirmForm(form, "Add Service")) return;
+
+            if (!required(name.getText())) {
+                showMessage("Service name is required.", "Missing Information");
+                return;
+            }
+
+            boolean ok = DatabaseManager.addService(
+                    categoryId(cats, cat),
+                    name.getText().trim(),
+                    desc.getText().trim(),
+                    Double.parseDouble(price.getText().trim()),
+                    Integer.parseInt(duration.getText().trim())
+            );
+
+            if (ok) {
+                refreshCatalog("Services");
+                showMessage("Service added successfully.", "Success");
+            } else {
+                showMessage(
+                        "Check price and duration. Price must be non-negative and duration positive.",
+                        "Not Saved");
+            }
+
+        } catch (NumberFormatException ex) {
+            showMessage(
+                    "Enter a valid price and whole-number duration.",
+                    "Invalid Values");
+
+        } catch (Exception ex) {
+            databaseError(
+                    ex instanceof SQLException
+                            ? (SQLException) ex
+                            : new SQLException(ex.getMessage())
+            );
+        }
+    }
+
+    private void editService() {
+
+        int i = selected(servicesTable, serviceRows.size(), "service");
+        if (i < 0) return;
+
+        Map<String, Object> row = serviceRows.get(i);
+
+        JTextField name = tf(row.get("service_name"));
+        JTextField price = tf(row.get("price"));
+        JTextField duration = tf(row.get("duration_minutes"));
+
+        JTextArea desc = ta(row.get("description"));
+
+        JPanel form = formPanel(
+                "Category (not editable)",
+                new JLabel(String.valueOf(row.get("category_name"))),
+                "Service name", name,
+                "Description", new JScrollPane(desc),
+                "Price (SAR)", price,
+                "Duration (minutes)", duration
+        );
+
+        if (!confirmForm(form, "Edit Service")) return;
+
+        try {
+
+            if (!required(name.getText())) {
+                showMessage("Service name is required.", "Missing Information");
+                return;
+            }
+
+            boolean ok = DatabaseManager.updateService(
+                    num(row.get("service_id")),
+                    name.getText().trim(),
+                    desc.getText().trim(),
+                    Double.parseDouble(price.getText().trim()),
+                    Integer.parseInt(duration.getText().trim())
+            );
+
+            if (ok) {
+                refreshCatalog("Services");
+                showMessage("Service updated successfully.", "Success");
+            } else {
+                showMessage("Check price and duration.", "Not Updated");
+            }
+
+        } catch (NumberFormatException ex) {
+            showMessage(
+                    "Enter a valid price and whole-number duration.",
+                    "Invalid Values");
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+    }
+
+    private void deleteService() {
+
+        int i = selected(servicesTable, serviceRows.size(), "service");
+        if (i < 0) return;
+
+        Map<String, Object> row = serviceRows.get(i);
+
+        if (!GlamDialog.confirm(
+                this,
+                "Delete Service",
+                "Remove " + row.get("service_name") + " from the active catalog?",
+                "Delete",
+                "Cancel")) {
+            return;
+        }
+
+        try {
+
+            if (DatabaseManager.deleteService(
+                    num(row.get("service_id")))) {
+
+                refreshCatalog("Services");
+                showMessage("Service deleted.", "Success");
+
+            } else {
+                showMessage("Service could not be deleted.", "Not Deleted");
+            }
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+    }
+
+    // ===================== Product CRUD =====================
+
+    private void addProduct() {
+
+        try {
+
+            List<Map<String, Object>> cats =
+                    DatabaseManager.getProductCategories();
+
+            if (cats.isEmpty()) {
+                showMessage("Add a product category first.", "No Categories");
+                return;
+            }
+
+            JComboBox<String> cat = categoryBox(cats, null);
+
+            JTextField name = tf("");
+            JTextField price = tf("");
+            JTextField quantity = tf("0");
+            JTextField badge = tf("");
+            JTextField image = tf("");
+
+            JTextArea desc = ta("");
+
+            JPanel form = formPanel(
+                    "Category", cat,
+                    "Product name", name,
+                    "Description", new JScrollPane(desc),
+                    "Price (SAR)", price,
+                    "Quantity", quantity,
+                    "Badge", badge,
+                    "Image path", image
+            );
+
+            if (!confirmForm(form, "Add Product")) return;
+
+            if (!required(name.getText())) {
+                showMessage("Product name is required.", "Missing Information");
+                return;
+            }
+
+            boolean ok = DatabaseManager.addProduct(
+                    categoryId(cats, cat),
+                    name.getText().trim(),
+                    desc.getText().trim(),
+                    Double.parseDouble(price.getText().trim()),
+                    Integer.parseInt(quantity.getText().trim()),
+                    badge.getText().trim(),
+                    image.getText().trim()
+            );
+
+            if (ok) {
+                refreshCatalog("Products");
+                showMessage("Product added successfully.", "Success");
+            } else {
+                showMessage(
+                        "Price and quantity must be non-negative.",
+                        "Not Saved");
+            }
+
+        } catch (NumberFormatException ex) {
+            showMessage(
+                    "Enter a valid price and whole-number quantity.",
+                    "Invalid Values");
+
+        } catch (Exception ex) {
+            databaseError(
+                    ex instanceof SQLException
+                            ? (SQLException) ex
+                            : new SQLException(ex.getMessage())
+            );
+        }
+    }
+
+    private void editProduct() {
+
+        int i = selected(productsTable, productRows.size(), "product");
+        if (i < 0) return;
+
+        Map<String, Object> row = productRows.get(i);
+
+        try {
+
+            List<Map<String, Object>> cats =
+                    DatabaseManager.getProductCategories();
+
+            JComboBox<String> cat =
+                    categoryBox(cats, row.get("category_id"));
+
+            JTextField name = tf(row.get("product_name"));
+            JTextField price = tf(row.get("price"));
+            JTextField quantity = tf(row.get("quantity"));
+            JTextField badge = tf(row.get("badge"));
+            JTextField image = tf(row.get("image_path"));
+
+            JTextArea desc = ta(row.get("description"));
+
+            JPanel form = formPanel(
+                    "Category", cat,
+                    "Product name", name,
+                    "Description", new JScrollPane(desc),
+                    "Price (SAR)", price,
+                    "Quantity", quantity,
+                    "Badge", badge,
+                    "Image path", image
+            );
+
+            if (!confirmForm(form, "Edit Product")) return;
+
+            if (!required(name.getText())) {
+                showMessage("Product name is required.", "Missing Information");
+                return;
+            }
+
+            boolean ok = DatabaseManager.updateProduct(
+                    num(row.get("product_id")),
+                    categoryId(cats, cat),
+                    name.getText().trim(),
+                    desc.getText().trim(),
+                    Double.parseDouble(price.getText().trim()),
+                    Integer.parseInt(quantity.getText().trim()),
+                    badge.getText().trim(),
+                    image.getText().trim()
+            );
+
+            if (ok) {
+                refreshCatalog("Products");
+                showMessage("Product updated successfully.", "Success");
+            } else {
+                showMessage(
+                        "Price and quantity must be non-negative.",
+                        "Not Updated");
+            }
+
+        } catch (NumberFormatException ex) {
+            showMessage(
+                    "Enter a valid price and whole-number quantity.",
+                    "Invalid Values");
+
+        } catch (Exception ex) {
+            databaseError(
+                    ex instanceof SQLException
+                            ? (SQLException) ex
+                            : new SQLException(ex.getMessage())
+            );
+        }
+    }
+
+    private void deleteProduct() {
+
+        int i = selected(productsTable, productRows.size(), "product");
+        if (i < 0) return;
+
+        Map<String, Object> row = productRows.get(i);
+
+        if (!GlamDialog.confirm(
+                this,
+                "Delete Product",
+                "Remove " + row.get("product_name") + " from the active catalog?",
+                "Delete",
+                "Cancel")) {
+            return;
+        }
+
+        try {
+
+            if (DatabaseManager.deleteProduct(
+                    num(row.get("product_id")))) {
+
+                refreshCatalog("Products");
+                showMessage("Product deleted.", "Success");
+
+            } else {
+                showMessage("Product could not be deleted.", "Not Deleted");
+            }
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+    }
+
+    // ===================== Refresh Catalog =====================
+
+    private void refreshCatalog(String page) {
+
+        try {
+
+            if ("Employees".equals(page)) {
+
+                employeeRows.clear();
+                employeesModel.setRowCount(0);
+
+                employeeRows.addAll(DatabaseManager.getEmployees());
+
+                for (Map<String, Object> r : employeeRows) {
+                    employeesModel.addRow(new Object[]{
+                        r.get("full_name"),
+                        r.get("specialty"),
+                        r.get("category_name"),
+                        r.get("phone")
+                    });
                 }
-                totalInventory.setText("Total products: " + rows.size());
+
+            } else if ("Services".equals(page)) {
+
+                serviceRows.clear();
+                servicesModel.setRowCount(0);
+
+                serviceRows.addAll(DatabaseManager.getServices());
+
+                for (Map<String, Object> r : serviceRows) {
+                    servicesModel.addRow(new Object[]{
+                        r.get("service_name"),
+                        r.get("category_name"),
+                        money(r.get("price")),
+                        r.get("duration_minutes")
+                    });
+                }
+
+            } else if ("Products".equals(page)) {
+
+                productRows.clear();
+                productsModel.setRowCount(0);
+
+                productRows.addAll(DatabaseManager.getProducts());
+
+                int low = 0;
+                int out = 0;
+
+                for (Map<String, Object> r : productRows) {
+
+                    int q = num(r.get("quantity"));
+
+                    if (q == 0) {
+                        out++;
+                    } else if (q <= 5) {
+                        low++;
+                    }
+
+                    productsModel.addRow(new Object[]{
+                        r.get("product_name"),
+                        r.get("category_name"),
+                        money(r.get("price")),
+                        q,
+                        r.get("sales_count")
+                    });
+                }
+
+                totalInventory.setText(
+                        "Total products: " + productRows.size());
+
                 lowInventory.setText("Low stock: " + low);
                 outInventory.setText("Out of stock: " + out);
             }
-        } catch (SQLException ex) { databaseError(ex); }
+
+            refreshStatistics();
+
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+    }
+
+    private void databaseError(SQLException ex) {
+
+        ex.printStackTrace();
+
+        GlamDialog.showMessage(
+                this,
+                "Database Error",
+                "Unable to access the database. Please try again.",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
 
     // ===================== Shared UI Helpers =====================
@@ -810,12 +1549,9 @@ public class AdminDashboard extends JFrame {
 
         JPanel page = new JPanel();
 
-        page.setLayout(
-                new BoxLayout(page, BoxLayout.Y_AXIS));
-
+        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
         page.setBackground(PAGE_BG);
-        page.setBorder(
-                new EmptyBorder(30, 35, 35, 35));
+        page.setBorder(new EmptyBorder(30, 35, 35, 35));
 
         return page;
     }
@@ -827,14 +1563,10 @@ public class AdminDashboard extends JFrame {
         JPanel panel = new JPanel();
 
         panel.setOpaque(false);
-        panel.setLayout(
-                new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 
-        JLabel headingLabel = label(
-                title, heading(23), DARK);
-
-        JLabel description = label(
-                subtitle, text(14), MUTED);
+        JLabel headingLabel = label(title, heading(23), DARK);
+        JLabel description = label(subtitle, text(14), MUTED);
 
         headingLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         description.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -864,10 +1596,7 @@ public class AdminDashboard extends JFrame {
         table.getTableHeader().setFont(text(13));
         table.getTableHeader().setForeground(PINK_800);
         table.getTableHeader().setBackground(PINK_50);
-
-        table.getTableHeader().setPreferredSize(
-                new Dimension(100, 42));
-
+        table.getTableHeader().setPreferredSize(new Dimension(100, 42));
         table.getTableHeader().setReorderingAllowed(false);
 
         return table;
@@ -875,12 +1604,10 @@ public class AdminDashboard extends JFrame {
 
     private JComponent buildTablePanel(JTable table) {
 
-        RoundedPanel panel = new RoundedPanel(
-                18, Color.WHITE, true);
+        RoundedPanel panel = new RoundedPanel(18, Color.WHITE, true);
 
         panel.setLayout(new BorderLayout());
-        panel.setBorder(
-                new EmptyBorder(12, 12, 12, 12));
+        panel.setBorder(new EmptyBorder(12, 12, 12, 12));
 
         JScrollPane scroll = new JScrollPane(table);
 
@@ -889,11 +1616,8 @@ public class AdminDashboard extends JFrame {
 
         panel.add(scroll, BorderLayout.CENTER);
 
-        panel.setPreferredSize(
-                new Dimension(900, 390));
-
-        panel.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 430));
+        panel.setPreferredSize(new Dimension(900, 390));
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 430));
 
         return panel;
     }
@@ -907,10 +1631,13 @@ public class AdminDashboard extends JFrame {
                 JOptionPane.INFORMATION_MESSAGE
         );
     }
-    // ===================== Main fix =====================
+
+    // ===================== Main =====================
 
     public static void main(String[] args) {
 
-        SwingUtilities.invokeLater(() -> new LogIn().setVisible(true));
+        SwingUtilities.invokeLater(
+                () -> new LogIn().setVisible(true)
+        );
     }
 }

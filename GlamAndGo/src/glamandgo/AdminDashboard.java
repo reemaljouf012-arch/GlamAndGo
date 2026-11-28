@@ -43,8 +43,6 @@ public class AdminDashboard extends JFrame {
     private JLabel servicesCount;
     private JLabel productsCount;
 
-    // ===================== Constructor =====================
-
     public AdminDashboard() {
 
         setTitle("Glam & Go | Admin Dashboard");
@@ -651,15 +649,16 @@ public class AdminDashboard extends JFrame {
             return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(
+        boolean confirm = GlamDialog.confirm(
                 this,
+                "Confirm Status Update",
                 "Change this appointment status to "
                 + newStatus + "?",
-                "Confirm Status Update",
-                JOptionPane.YES_NO_OPTION
+                "Confirm",
+                "Cancel"
         );
 
-        if (choice == JOptionPane.YES_OPTION) {
+        if (confirm) {
 
             appointment.status = newStatus;
 
@@ -978,15 +977,14 @@ public class AdminDashboard extends JFrame {
 
     private void showMessage(String message, String title) {
 
-        JOptionPane.showMessageDialog(
+        GlamDialog.showMessage(
                 this,
-                message,
                 title,
+                message,
                 JOptionPane.INFORMATION_MESSAGE
         );
     }
-
-    // ===================== Main =====================
+    // ===================== Main fix =====================
 
     public static void main(String[] args) {
 

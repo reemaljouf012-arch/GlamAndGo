@@ -1,3 +1,4 @@
+
 package glamandgo;
 
 import javax.swing.*;
@@ -188,9 +189,12 @@ public class LogIn extends JFrame {
         Role role = authenticate(email, password);
 
         if (role == null) {
+
             warn("Incorrect email or password.");
             return;
         }
+
+        passwordField.setText("");
 
         if (role == Role.ADMIN) {
 
@@ -204,20 +208,23 @@ public class LogIn extends JFrame {
         }
     }
 
+    // ===================== Database Authentication =====================
+
     private Role authenticate(String email, String password) {
 
-        if (email.equalsIgnoreCase("admin@glamandgo.com")) {
-
-            if (password.equals("admin123")) {
-                return Role.ADMIN;
-            }
-
+        if (!UserAccount.login(email, password)) {
             return null;
         }
 
-        if (UserAccount.login(email, password)) {
+        if (UserAccount.isAdmin()) {
+            return Role.ADMIN;
+        }
+
+        if (UserAccount.isCustomer()) {
             return Role.CUSTOMER;
         }
+
+        UserAccount.logout();
 
         return null;
     }

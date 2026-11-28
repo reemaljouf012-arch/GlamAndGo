@@ -1,40 +1,20 @@
 
 package glamandgo;
 
-import java.util.LinkedHashMap;
+import java.sql.SQLException;
 import java.util.Map;
+import java.util.Locale;
 
 public class UserAccount {
 
-    private static class Account {
+    // ===================== Current Session =====================
 
-        String name;
-        String email;
-        String password;
-
-        Account(String name, String email, String password) {
-            this.name = name;
-            this.email = email;
-            this.password = password;
-        }
-    }
-
-    private static final Map<String, Account> accounts =
-            new LinkedHashMap<>();
+    private static int currentUserId;
+    private static int currentCustomerId;
 
     private static String currentUserName;
     private static String currentUserEmail;
-
-    static {
-        accounts.put(
-                "admin@glamandgo.com",
-                new Account(
-                        "Admin",
-                        "admin@glamandgo.com",
-                        "admin123"
-                )
-        );
-    }
+    private static String currentUserRole;
 
     // ===================== Register =====================
 
@@ -48,60 +28,147 @@ public class UserAccount {
         }
 
         String cleanName = name.trim();
-        String key = email.trim().toLowerCase();
+        String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
 
         if (cleanName.isEmpty()
-                || key.isEmpty()
-                || password.isEmpty()
-                || accounts.containsKey(key)) {
+                || cleanEmail.isEmpty()
+                || password.isEmpty()) {
+
             return false;
         }
 
-        accounts.put(
-                key,
-                new Account(cleanName, key, password)
-        );
+        try {
 
-        return true;
+            if (DatabaseManager.emailExists(cleanEmail)) {
+                return false;
+            }
+
+            return DatabaseManager.register(
+                    cleanName,
+                    cleanEmail,
+                    password
+            );
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Registration error: " + e.getMessage());
+
+            return false;
+        }
     }
 
     // ===================== Login =====================
 
-    public static boolean login(String email, String password) {
+    public static boolean login(
+            String email,
+            String password) {
+
+        logout();
 
         if (email == null || password == null) {
             return false;
         }
 
-        String key = email.trim().toLowerCase();
+        try {
 
-        Account account = accounts.get(key);
+            Map<String, Object> user =
+                    DatabaseManager.login(
+                            email.trim().toLowerCase(Locale.ROOT),
+                            password
+                    );
 
-        if (account == null || !account.password.equals(password)) {
+            if (user == null) {
+                return false;
+            }
+
+            currentUserId =
+                    ((Number) user.get("user_id")).intValue();
+
+            Object customerId = user.get("customer_id");
+
+            currentCustomerId = customerId == null
+                    ? 0
+                    : ((Number) customerId).intValue();
+
+            currentUserName =
+                    (String) user.get("full_name");
+
+            currentUserEmail =
+                    (String) user.get("email");
+
+            currentUserRole =
+                    (String) user.get("role");
+
+            return true;
+
+        } catch (SQLException e) {
+
+            logout();
+
+            System.err.println(
+                    "Login error: " + e.getMessage());
+
             return false;
         }
-
-        currentUserName = account.name;
-        currentUserEmail = account.email;
-
-        return true;
     }
 
     // ===================== Set Current User =====================
 
     public static void setCurrentUser(String email) {
 
-        if (email == null) {
+        if (email == null
+                || currentUserId == 0
+                || !email.trim().equalsIgnoreCase(currentUserEmail)) {
+
             return;
         }
 
-        Account account = accounts.get(
-                email.trim().toLowerCase()
-        );
+        refreshCurrentUser();
+    }
 
-        if (account != null) {
-            currentUserName = account.name;
-            currentUserEmail = account.email;
+    // ===================== Refresh Current User =====================
+
+    public static boolean refreshCurrentUser() {
+
+        if (!isLoggedIn()) {
+            return false;
+        }
+
+        try {
+
+            Map<String, Object> user =
+                    DatabaseManager.getUser(currentUserId);
+
+            if (user == null) {
+
+                logout();
+                return false;
+            }
+
+            currentUserName =
+                    (String) user.get("full_name");
+
+            currentUserEmail =
+                    (String) user.get("email");
+
+            currentUserRole =
+                    (String) user.get("role");
+
+            Object customerId = user.get("customer_id");
+
+            currentCustomerId = customerId == null
+                    ? 0
+                    : ((Number) customerId).intValue();
+
+            return true;
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Refresh account error: " + e.getMessage());
+
+            return false;
         }
     }
 
@@ -111,46 +178,140 @@ public class UserAccount {
             String newName,
             String newEmail) {
 
-        if (currentUserEmail == null
+        if (!isLoggedIn()
                 || newName == null
                 || newEmail == null) {
+
             return false;
         }
 
         String cleanName = newName.trim();
-        String newKey = newEmail.trim().toLowerCase();
-        String oldKey = currentUserEmail.toLowerCase();
+        String cleanEmail = newEmail.trim().toLowerCase(Locale.ROOT);
 
-        if (cleanName.isEmpty() || newKey.isEmpty()) {
+        if (cleanName.isEmpty() || cleanEmail.isEmpty()) {
             return false;
         }
 
-        Account account = accounts.get(oldKey);
+        try {
 
-        if (account == null) {
+            if (!cleanEmail.equalsIgnoreCase(currentUserEmail)
+                    && DatabaseManager.emailExists(cleanEmail)) {
+
+                return false;
+            }
+
+            boolean updated =
+                    DatabaseManager.updateUser(
+                            currentUserId,
+                            cleanName,
+                            cleanEmail
+                    );
+
+            if (updated) {
+
+                currentUserName = cleanName;
+                currentUserEmail = cleanEmail;
+            }
+
+            return updated;
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Update account error: " + e.getMessage());
+
+            return false;
+        }
+    }
+
+    // ===================== Update Customer Details =====================
+
+    public static boolean updateCustomerDetails(
+            String phone,
+            String address) {
+
+        if (!isLoggedIn() || currentCustomerId <= 0) {
             return false;
         }
 
-        Account existingAccount = accounts.get(newKey);
+        try {
 
-        if (existingAccount != null && !newKey.equals(oldKey)) {
+            return DatabaseManager.updateCustomer(
+                    currentCustomerId,
+                    phone,
+                    address
+            );
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Customer update error: " + e.getMessage());
+
+            return false;
+        }
+    }
+
+    // ===================== Get Customer Details =====================
+
+    public static Map<String, Object> getCurrentUserDetails() {
+
+        if (!isLoggedIn()) {
+            return null;
+        }
+
+        try {
+
+            return DatabaseManager.getUser(currentUserId);
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Account details error: " + e.getMessage());
+
+            return null;
+        }
+    }
+
+    // ===================== Change Password =====================
+
+    public static boolean changePassword(
+            String oldPassword,
+            String newPassword) {
+
+        if (!isLoggedIn()
+                || oldPassword == null
+                || newPassword == null
+                || newPassword.isEmpty()) {
+
             return false;
         }
 
-        accounts.remove(oldKey);
+        try {
 
-        account.name = cleanName;
-        account.email = newKey;
+            return DatabaseManager.changePassword(
+                    currentUserId,
+                    oldPassword,
+                    newPassword
+            );
 
-        accounts.put(newKey, account);
+        } catch (SQLException e) {
 
-        currentUserName = cleanName;
-        currentUserEmail = newKey;
+            System.err.println(
+                    "Password update error: " + e.getMessage());
 
-        return true;
+            return false;
+        }
     }
 
     // ===================== Get Current User =====================
+
+    public static int getCurrentUserId() {
+        return currentUserId;
+    }
+
+    public static int getCurrentCustomerId() {
+        return currentCustomerId;
+    }
 
     public static String getCurrentUserName() {
         return currentUserName;
@@ -160,10 +321,36 @@ public class UserAccount {
         return currentUserEmail;
     }
 
+    public static String getCurrentUserRole() {
+        return currentUserRole;
+    }
+
+    // ===================== User Role =====================
+
+    public static boolean isAdmin() {
+
+        return "ADMIN".equals(currentUserRole);
+    }
+
+    public static boolean isCustomer() {
+
+        return "CUSTOMER".equals(currentUserRole);
+    }
+
+    public static boolean isLoggedIn() {
+
+        return currentUserId > 0;
+    }
+
     // ===================== Logout =====================
 
     public static void logout() {
+
+        currentUserId = 0;
+        currentCustomerId = 0;
+
         currentUserName = null;
         currentUserEmail = null;
+        currentUserRole = null;
     }
 }

@@ -1,3 +1,4 @@
+
 package glamandgo;
 
 import java.awt.*;
@@ -214,54 +215,17 @@ public class MyAccount extends JFrame {
     // Guest login dialog
 
     private void showLoginRequiredDialog() {
-        JDialog dialog = new JDialog(this, "Log in to edit your profile", true);
-        dialog.setUndecorated(true);
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-
-        JPanel card = new JPanel(new BorderLayout(0, 10));
-        card.setBackground(PINK_50);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(PINK_300),
-                new EmptyBorder(24, 28, 22, 28)
-        ));
-
-        JLabel title = label(
-                "Log in to edit your profile", heading(24f), PINK_900
-        );
-
-        JLabel message = label(
+        boolean login = GlamDialog.confirm(
+                this,
+                "Login Required",
                 "Log in to update your name and email address.",
-                text(15f),
-                PINK_800
+                "Log In",
+                "Cancel"
         );
 
-        PillButton cancel = new PillButton("Cancel", 14f, 20, 8)
-                .style(Color.WHITE, PINK_800, PINK_300, PINK_100);
-        cancel.addActionListener(e -> dialog.dispose());
-
-        PillButton login = new PillButton("Log In", 14f, 20, 8)
-                .style(PINK_800, Color.WHITE, null, PINK_950);
-
-        login.addActionListener(e -> {
-            dialog.dispose();
+        if (login) {
             openLogin();
-        });
-
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttons.setOpaque(false);
-        buttons.setBorder(new EmptyBorder(10, 0, 0, 0));
-        buttons.add(cancel);
-        buttons.add(login);
-
-        card.add(title, BorderLayout.NORTH);
-        card.add(message, BorderLayout.CENTER);
-        card.add(buttons, BorderLayout.SOUTH);
-
-        dialog.setContentPane(card);
-        dialog.getRootPane().setDefaultButton(login);
-        dialog.pack();
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
+        }
     }
 
     // Personal information
@@ -335,7 +299,6 @@ public class MyAccount extends JFrame {
             String newName = nameField.getText().trim();
             String newEmail = emailField.getText().trim();
 
-            // Ignore surrounding spaces and email letter case.
             if (newName.equals(currentName.trim())
                     && newEmail.equalsIgnoreCase(currentEmail.trim())) {
                 dialog.dispose();
@@ -450,24 +413,24 @@ public class MyAccount extends JFrame {
     }
 
     private void showUnavailable(String page) {
-        JOptionPane.showMessageDialog(
+        GlamDialog.showMessage(
                 this,
-                page + " section is not connected yet.",
                 "My Account",
+                page + " section is not connected yet.",
                 JOptionPane.INFORMATION_MESSAGE
         );
     }
 
     private void logout() {
-        int choice = JOptionPane.showConfirmDialog(
+        boolean confirm = GlamDialog.confirm(
                 this,
+                "Log Out",
                 "Are you sure you want to log out?",
                 "Log Out",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE
+                "Cancel"
         );
 
-        if (choice == JOptionPane.YES_OPTION) {
+        if (confirm) {
             UserAccount.logout();
             openLogin();
         }

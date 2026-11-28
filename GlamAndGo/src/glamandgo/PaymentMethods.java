@@ -770,6 +770,14 @@ public class PaymentMethods extends JFrame {
             refreshCards();
 
             dialog.dispose();
+
+            GlamDialog.showMessage(
+                    this,
+                    "Card Saved",
+                    "Your " + type + " card ending in "
+                    + lastFour + " has been saved successfully.",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
         });
 
         cancelButton.addActionListener(e -> {
@@ -812,28 +820,38 @@ public class PaymentMethods extends JFrame {
     private void removeCard(
             PaymentCardStore.SavedCard card) {
 
-        int result = JOptionPane.showConfirmDialog(
+        boolean confirmed = GlamDialog.confirm(
                 this,
+                "Remove Card",
                 "Are you sure you want to remove "
                 + card.cardType
                 + " ending in "
                 + card.lastFour
                 + "?",
-                "Remove Card",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE
+                "Remove",
+                "Cancel"
         );
 
-        if (result == JOptionPane.YES_OPTION) {
-
-            PaymentCardStore.removeCard(card);
-
-            if (selectedCard == card) {
-                selectedCard = null;
-            }
-
-            refreshCards();
+        if (!confirmed) {
+            return;
         }
+
+        PaymentCardStore.removeCard(card);
+
+        if (selectedCard == card) {
+            selectedCard = null;
+        }
+
+        refreshCards();
+
+        GlamDialog.showMessage(
+                this,
+                "Card Removed",
+                card.cardType + " ending in "
+                + card.lastFour
+                + " has been removed successfully.",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 
     // ===================== Form Helpers =====================
@@ -1108,10 +1126,10 @@ public class PaymentMethods extends JFrame {
 
             default:
 
-                JOptionPane.showMessageDialog(
+                GlamDialog.showMessage(
                         this,
-                        page + " page is not connected yet.",
                         "Glam & Go",
+                        page + " page is not connected yet.",
                         JOptionPane.INFORMATION_MESSAGE
                 );
         }
@@ -1142,10 +1160,10 @@ public class PaymentMethods extends JFrame {
             Component parent,
             String message) {
 
-        JOptionPane.showMessageDialog(
+        GlamDialog.showMessage(
                 parent,
-                message,
                 "Invalid Card Details",
+                message,
                 JOptionPane.WARNING_MESSAGE
         );
     }

@@ -33,7 +33,6 @@ public class UserAccount {
         if (cleanName.isEmpty()
                 || cleanEmail.isEmpty()
                 || password.isEmpty()) {
-
             return false;
         }
 
@@ -52,7 +51,8 @@ public class UserAccount {
         } catch (SQLException e) {
 
             System.err.println(
-                    "Registration error: " + e.getMessage());
+                    "Registration error: " + e.getMessage()
+            );
 
             return false;
         }
@@ -60,9 +60,7 @@ public class UserAccount {
 
     // ===================== Login =====================
 
-    public static boolean login(
-            String email,
-            String password) {
+    public static boolean login(String email, String password) {
 
         logout();
 
@@ -82,23 +80,7 @@ public class UserAccount {
                 return false;
             }
 
-            currentUserId =
-                    ((Number) user.get("user_id")).intValue();
-
-            Object customerId = user.get("customer_id");
-
-            currentCustomerId = customerId == null
-                    ? 0
-                    : ((Number) customerId).intValue();
-
-            currentUserName =
-                    (String) user.get("full_name");
-
-            currentUserEmail =
-                    (String) user.get("email");
-
-            currentUserRole =
-                    (String) user.get("role");
+            loadSession(user);
 
             return true;
 
@@ -107,24 +89,47 @@ public class UserAccount {
             logout();
 
             System.err.println(
-                    "Login error: " + e.getMessage());
+                    "Login error: " + e.getMessage()
+            );
 
             return false;
         }
+    }
+
+    // ===================== Load Session =====================
+
+    private static void loadSession(Map<String, Object> user) {
+
+        currentUserId =
+                ((Number) user.get("user_id")).intValue();
+
+        Object customerId = user.get("customer_id");
+
+        currentCustomerId = customerId == null
+                ? 0
+                : ((Number) customerId).intValue();
+
+        currentUserName =
+                (String) user.get("full_name");
+
+        currentUserEmail =
+                (String) user.get("email");
+
+        currentUserRole =
+                (String) user.get("role");
     }
 
     // ===================== Set Current User =====================
 
     public static void setCurrentUser(String email) {
 
-        if (email == null
-                || currentUserId == 0
-                || !email.trim().equalsIgnoreCase(currentUserEmail)) {
-
+        if (!isLoggedIn() || email == null) {
             return;
         }
 
-        refreshCurrentUser();
+        if (email.trim().equalsIgnoreCase(currentUserEmail)) {
+            refreshCurrentUser();
+        }
     }
 
     // ===================== Refresh Current User =====================
@@ -146,27 +151,15 @@ public class UserAccount {
                 return false;
             }
 
-            currentUserName =
-                    (String) user.get("full_name");
-
-            currentUserEmail =
-                    (String) user.get("email");
-
-            currentUserRole =
-                    (String) user.get("role");
-
-            Object customerId = user.get("customer_id");
-
-            currentCustomerId = customerId == null
-                    ? 0
-                    : ((Number) customerId).intValue();
+            loadSession(user);
 
             return true;
 
         } catch (SQLException e) {
 
             System.err.println(
-                    "Refresh account error: " + e.getMessage());
+                    "Refresh error: " + e.getMessage()
+            );
 
             return false;
         }
@@ -181,12 +174,12 @@ public class UserAccount {
         if (!isLoggedIn()
                 || newName == null
                 || newEmail == null) {
-
             return false;
         }
 
         String cleanName = newName.trim();
-        String cleanEmail = newEmail.trim().toLowerCase(Locale.ROOT);
+        String cleanEmail =
+                newEmail.trim().toLowerCase(Locale.ROOT);
 
         if (cleanName.isEmpty() || cleanEmail.isEmpty()) {
             return false;
@@ -200,12 +193,11 @@ public class UserAccount {
                 return false;
             }
 
-            boolean updated =
-                    DatabaseManager.updateUser(
-                            currentUserId,
-                            cleanName,
-                            cleanEmail
-                    );
+            boolean updated = DatabaseManager.updateUser(
+                    currentUserId,
+                    cleanName,
+                    cleanEmail
+            );
 
             if (updated) {
 
@@ -218,13 +210,14 @@ public class UserAccount {
         } catch (SQLException e) {
 
             System.err.println(
-                    "Update account error: " + e.getMessage());
+                    "Update error: " + e.getMessage()
+            );
 
             return false;
         }
     }
 
-    // ===================== Update Customer Details =====================
+    // ===================== Customer Details =====================
 
     public static boolean updateCustomerDetails(
             String phone,
@@ -245,13 +238,12 @@ public class UserAccount {
         } catch (SQLException e) {
 
             System.err.println(
-                    "Customer update error: " + e.getMessage());
+                    "Customer update error: " + e.getMessage()
+            );
 
             return false;
         }
     }
-
-    // ===================== Get Customer Details =====================
 
     public static Map<String, Object> getCurrentUserDetails() {
 
@@ -266,7 +258,8 @@ public class UserAccount {
         } catch (SQLException e) {
 
             System.err.println(
-                    "Account details error: " + e.getMessage());
+                    "Account details error: " + e.getMessage()
+            );
 
             return null;
         }
@@ -297,7 +290,8 @@ public class UserAccount {
         } catch (SQLException e) {
 
             System.err.println(
-                    "Password update error: " + e.getMessage());
+                    "Password update error: " + e.getMessage()
+            );
 
             return false;
         }
@@ -328,17 +322,14 @@ public class UserAccount {
     // ===================== User Role =====================
 
     public static boolean isAdmin() {
-
         return "ADMIN".equals(currentUserRole);
     }
 
     public static boolean isCustomer() {
-
         return "CUSTOMER".equals(currentUserRole);
     }
 
     public static boolean isLoggedIn() {
-
         return currentUserId > 0;
     }
 

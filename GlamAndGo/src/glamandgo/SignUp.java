@@ -5,6 +5,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.util.regex.Pattern;
+import java.sql.SQLException;
 
 import static glamandgo.Theme.*;
 
@@ -222,25 +223,23 @@ public class SignUp extends JFrame {
                 || confirmPassword.isEmpty()) {
 
             warn("Please fill in all fields.");
-
             return;
         }
 
         // Validate Full Name
 
-        if (name.length() < 2) {
+        if (name.length() < 2 || name.length() > 100) {
 
-            warn("Please enter your full name.");
-
+            warn("Please enter a valid full name.");
             return;
         }
 
         // Validate Email
 
-        if (!EMAIL.matcher(email).matches()) {
+        if (!EMAIL.matcher(email).matches()
+                || email.length() > 150) {
 
             warn("Please enter a valid email address.");
-
             return;
         }
 
@@ -261,24 +260,74 @@ public class SignUp extends JFrame {
         if (!password.equals(confirmPassword)) {
 
             warn("Passwords do not match.");
-
             return;
         }
 
-        // Register User
+        // ===================== Database Registration =====================
 
-        if (!UserAccount.register(
-                name,
-                email,
-                password)) {
+        try {
 
-            warn(
-                    "An account with this email "
-                    + "already exists."
+            // Check if email already exists
+
+            if (DatabaseManager.emailExists(email)) {
+
+                warn(
+                        "An account with this email "
+                        + "already exists."
+                );
+
+                return;
+            }
+
+            // Save account in MySQL
+
+            boolean registered = DatabaseManager.register(
+                    name,
+                    email,
+                    password
             );
 
+            if (!registered) {
+
+                warn(
+                        "Unable to create your account. "
+                        + "Please try again."
+                );
+
+                return;
+            }
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "SignUp database error: " + e.getMessage()
+            );
+
+            if (e.getErrorCode() == 1062) {
+
+                warn(
+                        "An account with this email "
+                        + "already exists."
+                );
+
+            } else {
+
+                GlamDialog.showMessage(
+                        this,
+                        "Database Error",
+                        "Unable to create your account.\n"
+                        + "Please try again later.",
+                        JOptionPane.ERROR_MESSAGE
+                );
+            }
+
             return;
         }
+
+        // Clear password fields
+
+        passwordField.setText("");
+        confirmPasswordField.setText("");
 
         // Success Message
 

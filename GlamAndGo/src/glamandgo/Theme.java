@@ -11,9 +11,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -785,13 +783,7 @@ public final class Theme {
 
         right.setOpaque(false);
 
-        RoundedField search = new RoundedField(
-                "Search...", 230, PINK_50, PINK_300);
-
-        search.addActionListener(
-                e -> nav.accept("Products"));
-
-        right.add(search);
+        // Search bar removed from the navigation bar.
         right.add(new IconButton(true, () -> nav.accept("Cart")));
         right.add(new IconButton(false, () -> nav.accept("My Account")));
 
@@ -898,7 +890,7 @@ public final class Theme {
                 "Send", 16f, 30, 10)
                 .style(PINK_300, PINK_950, null, PINK_200);
 
-        // Updated subscription message
+        // Subscription message using GlamDialog
 
         send.addActionListener(e -> {
             GlamDialog.showMessage(

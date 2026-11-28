@@ -11,6 +11,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import static glamandgo.Theme.*;
@@ -669,20 +671,37 @@ public class Home extends JFrame {
 
         int count = 0;
 
-        for (Product p : PRODUCTS) {
-
-            if (!category.equals("All")
-                    && !p.category.equals(category)) {
-                continue;
+        try {
+            List<Map<String, Object>> rows = category.equals("All")
+                    ? DatabaseManager.getFeaturedProducts()
+                    : DatabaseManager.getProducts();
+            rows = new ArrayList<>(rows);
+            rows.sort((a, b) -> Integer.compare(
+                    ((Number) b.get("sales_count")).intValue(),
+                    ((Number) a.get("sales_count")).intValue()));
+            for (Map<String, Object> row : rows) {
+                if (!category.equals("All")
+                        && !category.equals(str(row.get("category_name")))) continue;
+                if (count == 4) break;
+                Product p = new Product(str(row.get("product_name")),
+                        str(row.get("description")), str(row.get("category_name")),
+                        row.get("badge") == null ? null : str(row.get("badge")),
+                        ((Number) row.get("price")).doubleValue(),
+                        ((Number) row.get("rating")).doubleValue(),
+                        str(row.get("image_path")),
+                        ((Number) row.get("quantity")).intValue(),
+                        ((Number) row.get("sales_count")).intValue());
+                productsGrid.add(productCard(p,
+                        () -> new ProductDetails(this, p).setVisible(true)));
+                count++;
             }
-
-            if (count == 4) {
-                break;
+            if (count == 0) {
+                productsGrid.add(label("No products available", text(16f), PINK_800));
+                count++;
             }
-
-            productsGrid.add(productCard(
-                    p, () -> navigate("Products")));
-
+        } catch (SQLException e) {
+            System.err.println("Home products: " + e.getMessage());
+            productsGrid.add(label("Unable to load products", text(16f), PINK_800));
             count++;
         }
 
@@ -735,26 +754,7 @@ public class Home extends JFrame {
 
         reviewsGrid.setOpaque(false);
 
-        reviewsGrid.add(reviewCard(
-                "Noura",
-                5,
-                "The staff was so professional and my hair "
-                + "has never looked better. Booking was quick and easy!"
-        ));
-
-        reviewsGrid.add(reviewCard(
-                "Lama",
-                5,
-                "I booked my facial through the app and picked "
-                + "my favorite specialist. Beautiful salon and amazing service."
-        ));
-
-        reviewsGrid.add(reviewCard(
-                "Reem",
-                4,
-                "Loved the products I bought after my appointment. "
-                + "The quality is great and ordering was smooth."
-        ));
+        loadReviews();
 
         JScrollPane reviewsScroll = new JScrollPane(
                 reviewsGrid,
@@ -776,13 +776,37 @@ public class Home extends JFrame {
         return new Section(PINK_50, 80, 1200, content);
     }
 
+    private static String str(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private void loadReviews() {
+        reviewsGrid.removeAll();
+        try {
+            for (Map<String, Object> row : DatabaseManager.getReviews()) {
+                reviewsGrid.add(reviewCard(str(row.get("customer_name")),
+                        ((Number) row.get("rating")).intValue(),
+                        str(row.get("comment"))));
+            }
+            if (reviewsGrid.getComponentCount() == 0) {
+                reviewsGrid.add(label("No reviews yet", text(16f), PINK_800));
+            }
+        } catch (SQLException e) {
+            System.err.println("Home reviews: " + e.getMessage());
+            reviewsGrid.add(label("Unable to load reviews", text(16f), PINK_800));
+        }
+        reviewsGrid.revalidate();
+        reviewsGrid.repaint();
+    }
+
     // ===================== Add Review Dialog =====================
 
     private void openAddReviewDialog() {
 
         String userName = UserAccount.getCurrentUserName();
 
-        if (userName == null || userName.trim().isEmpty()) {
+        if (UserAccount.getCurrentCustomerId() <= 0
+                || userName == null || userName.trim().isEmpty()) {
 
             GlamDialog.showMessage(
                     this,
@@ -871,12 +895,18 @@ public class Home extends JFrame {
 
         int rating = (Integer) ratingBox.getSelectedItem();
 
-        // Add the new review at the end of the horizontal list
-
-        reviewsGrid.add(reviewCard(userName, rating, comment));
-
-        reviewsGrid.revalidate();
-        reviewsGrid.repaint();
+        try {
+            if (!DatabaseManager.addReview(UserAccount.getCurrentCustomerId(), rating, comment)) {
+                throw new SQLException("Review was not saved");
+            }
+        } catch (SQLException e) {
+            System.err.println("Add review: " + e.getMessage());
+            GlamDialog.showMessage(this, "Review Error",
+                    "Unable to save your review. Please try again.",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        loadReviews();
 
         GlamDialog.showMessage(
                 this,
@@ -937,7 +967,7 @@ public class Home extends JFrame {
 
         card.add(
                 htmlLabel(
-                        comment,
+                        comment.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"),
                         300,
                         "left",
                         text(16f),

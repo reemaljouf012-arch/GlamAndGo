@@ -1,10 +1,12 @@
-
 package glamandgo;
 
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Collections;
+import java.sql.SQLException;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +24,47 @@ public class ProductDetails extends JDialog {
             new LinkedHashMap<>();
 
     private Product product;
+    private int productId;
+    private boolean available;
+    private static final Map<Product, Integer> productIds =
+            new IdentityHashMap<>();
+
+    public static int getProductId(Product item) {
+        return productIds.getOrDefault(item, 0);
+    }
+
+    private static String str(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private static Product fromRow(Map<String, Object> row) {
+        Product item = new Product(
+                str(row.get("product_name")),
+                str(row.get("description")),
+                str(row.get("category_name")),
+                row.get("badge") == null ? null : str(row.get("badge")),
+                ((Number) row.get("price")).doubleValue(),
+                ((Number) row.get("rating")).doubleValue(),
+                str(row.get("image_path")),
+                ((Number) row.get("quantity")).intValue(),
+                ((Number) row.get("sales_count")).intValue());
+        productIds.put(item, ((Number) row.get("product_id")).intValue());
+        return item;
+    }
+
+    private Product cartKey() {
+        for (Product item : cart.keySet()) {
+            if (getProductId(item) == productId && productId > 0) {
+                return item;
+            }
+        }
+        return product;
+    }
+
+    private void databaseWarning(String message) {
+        GlamDialog.showMessage(this, "Products", message,
+                JOptionPane.WARNING_MESSAGE);
+    }
 
     private final JScrollPane scroll = new JScrollPane();
 
@@ -71,6 +114,31 @@ public class ProductDetails extends JDialog {
     private void showProduct(Product selected) {
 
         product = selected;
+        productId = 0;
+        available = false;
+        try {
+            List<Map<String, Object>> rows = DatabaseManager.getProducts();
+            int knownId = getProductId(selected);
+            Map<String, Object> match = null;
+            for (Map<String, Object> row : rows) {
+                int id = ((Number) row.get("product_id")).intValue();
+                if (knownId > 0 ? id == knownId
+                        : selected.name.equals(str(row.get("product_name")))
+                        && selected.category.equals(str(row.get("category_name")))) {
+                    if (match != null) {
+                        throw new SQLException("Ambiguous product identity");
+                    }
+                    match = row;
+                }
+            }
+            if (match != null) {
+                product = fromRow(match);
+                productId = getProductId(product);
+                available = true;
+            }
+        } catch (SQLException e) {
+            System.err.println("Product details: " + e.getMessage());
+        }
 
         setTitle("Glam & Go | " + product.name);
 
@@ -258,9 +326,17 @@ public class ProductDetails extends JDialog {
 
         int count = 0;
 
-        for (Product other : PRODUCTS) {
+        List<Map<String, Object>> rows;
+        try {
+            rows = DatabaseManager.getProducts();
+        } catch (SQLException e) {
+            System.err.println("Similar products: " + e.getMessage());
+            return null;
+        }
+        for (Map<String, Object> row : rows) {
+            Product other = fromRow(row);
 
-            if (other == product
+            if (getProductId(other) == productId
                     || !product.category.equals(other.category)) {
 
                 continue;
@@ -315,11 +391,19 @@ public class ProductDetails extends JDialog {
 
     private void addToCart() {
 
-        int count = cart.getOrDefault(product, 0);
-
-        if (count < product.quantity) {
-
-            cart.put(product, count + 1);
+        if (!available) return;
+        try {
+            int stock = DatabaseManager.getStock(productId);
+            Product key = cartKey();
+            int count = cart.getOrDefault(key, 0);
+            if (count < stock) {
+                cart.put(key, count + 1);
+            } else {
+                databaseWarning("Stock limit reached.");
+            }
+        } catch (SQLException e) {
+            System.err.println("Cart stock: " + e.getMessage());
+            databaseWarning("Unable to check stock.");
         }
 
         updateCartButton();
@@ -329,9 +413,12 @@ public class ProductDetails extends JDialog {
 
     private void updateCartButton() {
 
-        int count = cart.getOrDefault(product, 0);
+        int count = cart.getOrDefault(cartKey(), 0);
 
-        if (product.quantity <= 0) {
+        if (!available) {
+            addButton.setEnabled(false);
+            addButton.setText("Unavailable");
+        } else if (product.quantity <= 0) {
 
             addButton.setEnabled(false);
 
@@ -572,13 +659,15 @@ public class ProductDetails extends JDialog {
 
     public static void main(String[] args) {
 
-        SwingUtilities.invokeLater(() ->
-
-                new ProductDetails(
-                        null,
-                        PRODUCTS[0]
-                ).setVisible(true)
-
-        );
+        SwingUtilities.invokeLater(() -> {
+            try {
+                List<Map<String, Object>> rows = DatabaseManager.getProducts();
+                if (!rows.isEmpty()) {
+                    new ProductDetails(null, fromRow(rows.get(0))).setVisible(true);
+                }
+            } catch (SQLException e) {
+                System.err.println(e.getMessage());
+            }
+        });
     }
 }

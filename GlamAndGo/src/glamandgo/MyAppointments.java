@@ -1,8 +1,9 @@
-
 package glamandgo;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Map;
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -14,6 +15,7 @@ public class MyAppointments extends JFrame {
 
     static class Appointment {
 
+        final int appointmentId;
         final String serviceName;
         final String employeeName;
         final String date;
@@ -24,15 +26,21 @@ public class MyAppointments extends JFrame {
         Appointment(String serviceName, String employeeName,
                 String date, String time) {
 
+            this(0, serviceName, employeeName, date, time, "Upcoming");
+        }
+
+        Appointment(int appointmentId, String serviceName, String employeeName,
+                String date, String time, String status) {
+            this.appointmentId = appointmentId;
             this.serviceName = serviceName;
             this.employeeName = employeeName;
             this.date = date;
             this.time = time;
-            this.status = "Upcoming";
+            this.status = status;
         }
     }
 
-    // ===================== Shared Appointment Storage =====================
+    // Legacy storage retained only for compatibility with the old AdminDashboard.
 
     static final ArrayList<Appointment> appointments =
             new ArrayList<>();
@@ -50,6 +58,8 @@ public class MyAppointments extends JFrame {
                 time
         ));
     }
+
+    private final ArrayList<Appointment> customerAppointments = new ArrayList<>();
 
     private final JPanel appointmentsPanel = vbox();
 
@@ -130,21 +140,48 @@ public class MyAppointments extends JFrame {
 
         appointmentsPanel.removeAll();
 
-        if (appointments.isEmpty()) {
+        customerAppointments.clear();
+        int customerId = UserAccount.getCurrentCustomerId();
+        if (customerId <= 0 || !UserAccount.isCustomer()) {
+            appointmentsPanel.add(label("Please log in as a customer.", text(17f), PINK_800));
+            appointmentsPanel.revalidate();
+            appointmentsPanel.repaint();
+            return;
+        }
+        try {
+            for (Map<String, Object> row : DatabaseManager.getAppointments(customerId)) {
+                customerAppointments.add(new Appointment(
+                        ((Number) row.get("appointment_id")).intValue(),
+                        String.valueOf(row.get("service_name")),
+                        String.valueOf(row.get("employee_name")),
+                        String.valueOf(row.get("appointment_date")),
+                        String.valueOf(row.get("appointment_time")),
+                        String.valueOf(row.get("status"))));
+            }
+        } catch (SQLException ex) {
+            customerAppointments.clear();
+            System.err.println("Appointments database error: " + ex.getMessage());
+            appointmentsPanel.add(label("Unable to load appointments.", text(17f), PINK_800));
+            appointmentsPanel.revalidate();
+            appointmentsPanel.repaint();
+            return;
+        }
+
+        if (customerAppointments.isEmpty()) {
 
             appointmentsPanel.add(buildEmptyState());
 
         } else {
 
-            for (int i = 0; i < appointments.size(); i++) {
+            for (int i = 0; i < customerAppointments.size(); i++) {
 
-                Appointment appointment = appointments.get(i);
+                Appointment appointment = customerAppointments.get(i);
 
                 appointmentsPanel.add(
                         buildAppointmentCard(appointment)
                 );
 
-                if (i < appointments.size() - 1) {
+                if (i < customerAppointments.size() - 1) {
 
                     appointmentsPanel.add(
                             Box.createVerticalStrut(22)
@@ -363,7 +400,21 @@ public class MyAppointments extends JFrame {
             return;
         }
 
-        appointment.status = "Cancelled";
+        try {
+            int customerId = UserAccount.getCurrentCustomerId();
+            if (customerId <= 0 || !UserAccount.isCustomer()
+                    || !DatabaseManager.cancelAppointment(appointment.appointmentId, customerId)) {
+                GlamDialog.showMessage(this, "Cancel Appointment",
+                        "This appointment could not be cancelled.", JOptionPane.WARNING_MESSAGE);
+                refreshAppointments();
+                return;
+            }
+        } catch (SQLException ex) {
+            System.err.println("Cancellation database error: " + ex.getMessage());
+            GlamDialog.showMessage(this, "Database Error",
+                    "Unable to cancel the appointment. Please try again.", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
         refreshAppointments();
 
@@ -412,6 +463,12 @@ public class MyAppointments extends JFrame {
 
                 dispose();
 
+                break;
+
+            case "My Orders":
+            case "Orders":
+                new MyOrders().setVisible(true);
+                dispose();
                 break;
 
             case "My Account":

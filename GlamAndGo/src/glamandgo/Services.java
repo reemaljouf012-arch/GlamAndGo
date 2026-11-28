@@ -1,6 +1,8 @@
 package glamandgo;
 
 import java.awt.*;
+import java.sql.SQLException;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
@@ -33,6 +35,8 @@ public class Services extends JFrame {
             new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
 
     private String selectedCategory = "All";
+    private final List<String> categories = new ArrayList<>();
+    private boolean databaseError;
 
     public Services() {
         setTitle("Glam & Go | Services");
@@ -66,60 +70,31 @@ public class Services extends JFrame {
     }
 
     private void loadServices() {
-        allServices.add(new SalonService(
-                "Hair Styling", "Hair Care",
-                "Professional styling for your perfect look.", 120
-        ));
+        allServices.clear();
+        categories.clear();
+        categories.add("All");
+        databaseError = false;
 
-        allServices.add(new SalonService(
-                "Hair Treatment", "Hair Care",
-                "Nourishing treatments for healthy hair.", 180
-        ));
-
-        allServices.add(new SalonService(
-                "Hair Coloring", "Hair Care",
-                "Refresh your look with beautiful colors.", 250
-        ));
-
-        allServices.add(new SalonService(
-                "Facial Treatment", "Skincare",
-                "A relaxing treatment for glowing skin.", 150
-        ));
-
-        allServices.add(new SalonService(
-                "Deep Cleansing", "Skincare",
-                "Deep cleansing for fresh and clean skin.", 130
-        ));
-
-        allServices.add(new SalonService(
-                "Skin Hydration", "Skincare",
-                "Restore moisture and softness to your skin.", 170
-        ));
-
-        allServices.add(new SalonService(
-                "Classic Makeup", "Makeup",
-                "Elegant makeup for your special occasions.", 200
-        ));
-
-        allServices.add(new SalonService(
-                "Evening Makeup", "Makeup",
-                "A glamorous look for unforgettable nights.", 280
-        ));
-
-        allServices.add(new SalonService(
-                "Manicure", "Nails",
-                "Beautifully shaped and polished nails.", 90
-        ));
-
-        allServices.add(new SalonService(
-                "Pedicure", "Nails",
-                "Relaxing care for soft and beautiful feet.", 110
-        ));
-
-        allServices.add(new SalonService(
-                "Nail Art", "Nails",
-                "Creative nail designs made just for you.", 140
-        ));
+        try {
+            for (Map<String, Object> row : DatabaseManager.getServiceCategories()) {
+                String category = (String) row.get("category_name");
+                if (category != null && !categories.contains(category)) {
+                    categories.add(category);
+                }
+            }
+            for (Map<String, Object> row : DatabaseManager.getServices()) {
+                allServices.add(new SalonService(
+                        (String) row.get("service_name"),
+                        (String) row.get("category_name"),
+                        row.get("description") == null ? "" : row.get("description").toString(),
+                        ((Number) row.get("price")).doubleValue()
+                ));
+            }
+        } catch (SQLException e) {
+            allServices.clear();
+            databaseError = true;
+            System.err.println("Services database error: " + e.getMessage());
+        }
     }
 
     private JComponent buildHero() {
@@ -161,10 +136,6 @@ public class Services extends JFrame {
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         categoriesPanel.setOpaque(false);
-
-        String[] categories = {
-                "All", "Hair Care", "Skincare", "Makeup", "Nails"
-        };
 
         for (String category : categories) {
             PillButton button = new PillButton(category, 15, 20, 9);
@@ -229,6 +200,12 @@ public class Services extends JFrame {
             }
 
             cardsPanel.add(buildServiceCard(service));
+            count++;
+        }
+
+        if (count == 0) {
+            cardsPanel.add(label(databaseError ? "Unable to load services."
+                    : "No services available.", text(16), PINK_800));
             count++;
         }
 

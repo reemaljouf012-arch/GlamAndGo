@@ -126,7 +126,7 @@ public class DatabaseManager {
                 + "LEFT JOIN Customers c "
                 + "ON u.user_id = c.user_id "
                 + "WHERE u.email = ? "
-                + "AND u.password_hash = SHA2(?, 256)",
+                + "AND u.password = ?",
                 email.trim().toLowerCase(Locale.ROOT),
                 password
         );
@@ -163,8 +163,8 @@ public class DatabaseManager {
                 int userId = insert(
                         conn,
                         "INSERT INTO Users "
-                        + "(full_name, email, password_hash, role) "
-                        + "VALUES (?, ?, SHA2(?, 256), 'CUSTOMER')",
+                        + "(full_name, email, password, role) "
+                        + "VALUES (?, ?, ?, 'CUSTOMER')",
                         name.trim(),
                         email.trim().toLowerCase(Locale.ROOT),
                         password
@@ -226,9 +226,9 @@ public class DatabaseManager {
 
         return execute(
                 "UPDATE Users "
-                + "SET password_hash = SHA2(?, 256) "
+                + "SET password = ? "
                 + "WHERE user_id = ? "
-                + "AND password_hash = SHA2(?, 256)",
+                + "AND password = ?",
                 newPassword, userId, oldPassword
         ) > 0;
     }

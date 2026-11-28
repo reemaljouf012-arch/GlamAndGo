@@ -2,6 +2,8 @@ package glamandgo;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Map;
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -13,7 +15,7 @@ public class Employees extends JFrame {
     private final String category;
 
     private final JPanel employeesPanel =
-            new JPanel(new GridLayout(1, 2, 22, 25));
+            new JPanel(new GridLayout(0, 2, 22, 25));
 
     public Employees(String serviceName, String category) {
 
@@ -145,6 +147,10 @@ public class Employees extends JFrame {
                     buildEmployeeCard(employee));
         }
 
+        if (employees.isEmpty()) {
+            employeesPanel.add(label("No employees available.", text(16), PINK_800));
+        }
+
         employeesPanel.revalidate();
 
         employeesPanel.repaint();
@@ -261,90 +267,35 @@ public class Employees extends JFrame {
 
         ArrayList<Employee> employees = new ArrayList<>();
 
-        switch (category) {
-
-            case "Hair Care":
-
-                employees.add(new Employee(
-                        "Sarah",
-                        "Hair Specialist",
-                        4.9,
-                        120,
-                        "Professional hair styling and treatments."
-                ));
+        try {
+            for (Map<String, Object> row : DatabaseManager.getEmployees()) {
+                if (!category.equalsIgnoreCase(stringValue(row.get("category_name")))) {
+                    continue;
+                }
 
                 employees.add(new Employee(
-                        "Nora",
-                        "Hair Stylist",
-                        4.8,
-                        95,
-                        "Specialized in modern hair styles."
+                        ((Number) row.get("employee_id")).intValue(),
+                        stringValue(row.get("full_name")),
+                        stringValue(row.get("specialty")),
+                        row.get("rating") instanceof Number
+                                ? ((Number) row.get("rating")).doubleValue() : 0.0,
+                        row.get("review_count") instanceof Number
+                                ? ((Number) row.get("review_count")).intValue() : 0,
+                        stringValue(row.get("description"))
                 ));
-
-                break;
-
-            case "Skincare":
-
-                employees.add(new Employee(
-                        "Lama",
-                        "Skincare Specialist",
-                        4.9,
-                        110,
-                        "Experienced in facial and skincare treatments."
-                ));
-
-                employees.add(new Employee(
-                        "Maya",
-                        "Beauty Specialist",
-                        4.8,
-                        87,
-                        "Focused on skin care and hydration."
-                ));
-
-                break;
-
-            case "Makeup":
-
-                employees.add(new Employee(
-                        "Reem",
-                        "Makeup Artist",
-                        4.9,
-                        135,
-                        "Professional makeup for every occasion."
-                ));
-
-                employees.add(new Employee(
-                        "Hala",
-                        "Makeup Artist",
-                        4.8,
-                        102,
-                        "Specialized in elegant makeup looks."
-                ));
-
-                break;
-
-            case "Nails":
-
-                employees.add(new Employee(
-                        "Dana",
-                        "Nail Technician",
-                        4.9,
-                        98,
-                        "Professional manicure and nail art."
-                ));
-
-                employees.add(new Employee(
-                        "Joud",
-                        "Nail Technician",
-                        4.8,
-                        90,
-                        "Specialized in nail care and designs."
-                ));
-
-                break;
+            }
+        } catch (SQLException e) {
+            System.err.println("Employees database error: " + e.getMessage());
+            GlamDialog.showMessage(this, "Database Error",
+                    "Unable to load employees. Please check the database connection.",
+                    JOptionPane.ERROR_MESSAGE);
         }
 
         return employees;
+    }
+
+    private static String stringValue(Object value) {
+        return value == null ? "" : value.toString();
     }
 
     // Navigation
@@ -433,6 +384,7 @@ public class Employees extends JFrame {
     // Employee Class
     private static class Employee {
 
+        int id;
         String name;
         String specialty;
         double rating;
@@ -440,6 +392,7 @@ public class Employees extends JFrame {
         String description;
 
         Employee(
+                int id,
                 String name,
                 String specialty,
                 double rating,
@@ -447,6 +400,7 @@ public class Employees extends JFrame {
                 String description
         ) {
 
+            this.id = id;
             this.name = name;
             this.specialty = specialty;
             this.rating = rating;

@@ -5,6 +5,8 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicSliderUI;
@@ -25,6 +27,12 @@ public class Products extends JFrame {
         "Best seller", "Price low to high",
         "Price high to low", "Rating"
     };
+
+    // Products loaded from MySQL
+    private final List<Product> databaseProducts =
+            new ArrayList<>();
+
+    private boolean databaseError = false;
 
     private final List<JCheckBox> categoryBoxes =
             new ArrayList<>();
@@ -73,6 +81,9 @@ public class Products extends JFrame {
 
         add(navbar(this::navigate), BorderLayout.NORTH);
 
+        // Load products from database
+        loadProducts();
+
         FullWidth store = new FullWidth();
 
         store.setLayout(new BorderLayout());
@@ -104,6 +115,119 @@ public class Products extends JFrame {
         refresh();
     }
 
+    // ===================== Database Products =====================
+
+    private void loadProducts() {
+
+        databaseProducts.clear();
+
+        databaseError = false;
+
+        try {
+
+            List<Map<String, Object>> rows =
+                    DatabaseManager.getProducts();
+
+            int highestPrice = MAX_PRICE;
+
+            for (Map<String, Object> row : rows) {
+
+                String name =
+                        stringValue(row.get("product_name"));
+
+                String description =
+                        stringValue(row.get("description"));
+
+                String category =
+                        stringValue(row.get("category_name"));
+
+                String badge = row.get("badge") == null
+                        ? null
+                        : row.get("badge").toString();
+
+                String image =
+                        stringValue(row.get("image_path"));
+
+                double price =
+                        doubleValue(row.get("price"));
+
+                double rating =
+                        doubleValue(row.get("rating"));
+
+                int quantity =
+                        intValue(row.get("quantity"));
+
+                int salesCount =
+                        intValue(row.get("sales_count"));
+
+                Product product = new Product(
+                        name,
+                        description,
+                        category,
+                        badge,
+                        price,
+                        rating,
+                        image,
+                        quantity,
+                        salesCount
+                );
+
+                databaseProducts.add(product);
+
+                highestPrice = Math.max(
+                        highestPrice,
+                        (int) Math.ceil(price)
+                );
+            }
+
+            priceSlider.setMaximum(highestPrice);
+
+            priceSlider.setValue(highestPrice);
+
+        } catch (SQLException e) {
+
+            databaseProducts.clear();
+
+            databaseError = true;
+
+            System.err.println(
+                    "Products database error: "
+                    + e.getMessage()
+            );
+
+            GlamDialog.showMessage(
+                    this,
+                    "Database Error",
+                    "Unable to load products.\n"
+                    + "Please check the database connection.",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    // ===================== Database Helpers =====================
+
+    private static String stringValue(Object value) {
+
+        return value == null
+                ? ""
+                : value.toString();
+    }
+
+    private static double doubleValue(Object value) {
+
+        return value instanceof Number
+                ? ((Number) value).doubleValue()
+                : 0.0;
+    }
+
+    private static int intValue(Object value) {
+
+        return value instanceof Number
+                ? ((Number) value).intValue()
+                : 0;
+    }
+
     // ===================== Navigation =====================
 
     private void navigate(String page) {
@@ -132,8 +256,6 @@ public class Products extends JFrame {
 
                 break;
 
-            // Shopping Cart Navigation
-
             case "Cart":
             case "Shopping Cart":
 
@@ -143,8 +265,6 @@ public class Products extends JFrame {
 
                 break;
 
-            // My Appointments Navigation
-
             case "Appointments":
             case "My Appointments":
 
@@ -153,8 +273,6 @@ public class Products extends JFrame {
                 dispose();
 
                 break;
-
-            // My Orders Navigation
 
             case "My Orders":
             case "Orders":
@@ -166,8 +284,11 @@ public class Products extends JFrame {
                 break;
 
             case "My Account":
+
                 new MyAccount().setVisible(true);
+
                 dispose();
+
                 break;
 
             default:
@@ -389,7 +510,8 @@ public class Products extends JFrame {
 
         List<Product> found = new ArrayList<>();
 
-        for (Product product : PRODUCTS) {
+        // Use products retrieved from MySQL
+        for (Product product : databaseProducts) {
 
             if (!selectedCategories.isEmpty()
                     && !selectedCategories.contains(
@@ -471,7 +593,12 @@ public class Products extends JFrame {
                 "SAR " + MIN_PRICE
                 + " - " + priceSlider.getValue());
 
-        if (found.isEmpty()) {
+        if (databaseError) {
+
+            counter.setText(
+                    "Unable to load products");
+
+        } else if (found.isEmpty()) {
 
             counter.setText(
                     "No products match your filters");

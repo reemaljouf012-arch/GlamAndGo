@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import java.awt.*;
@@ -6,12 +5,17 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Locale;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 import static glamandgo.Theme.*;
 
 public class ShoppingCart extends JFrame {
+
+    private final Map<Product, Map<String, Object>> liveProducts = new LinkedHashMap<>();
+    private boolean cartValid;
 
     private final JPanel itemsPanel = vbox();
 
@@ -231,7 +235,7 @@ public class ShoppingCart extends JFrame {
         ), 8);
 
         addLeft(info, label(
-                money(product.price),
+                money(currentPrice(product)),
                 heading(18f),
                 PINK_800
         ), 0);
@@ -243,7 +247,7 @@ public class ShoppingCart extends JFrame {
         JPanel actions = vbox();
 
         JLabel itemTotal = label(
-                money(product.price * quantity),
+                money(currentPrice(product) * quantity),
                 heading(19f),
                 PINK_900
         );
@@ -288,7 +292,7 @@ public class ShoppingCart extends JFrame {
 
         minus.setEnabled(quantity > 1);
 
-        plus.setEnabled(quantity < product.quantity);
+        plus.setEnabled(quantity < currentStock(product));
 
         minus.addActionListener(e ->
                 changeQuantity(product, -1)
@@ -456,6 +460,7 @@ public class ShoppingCart extends JFrame {
 
     private void refreshCart() {
 
+        loadCurrentProducts();
         itemsPanel.removeAll();
 
         int count = 0;
@@ -474,7 +479,7 @@ public class ShoppingCart extends JFrame {
 
             count += quantity;
 
-            subtotal += product.price * quantity;
+            subtotal += currentPrice(product) * quantity;
 
             itemsPanel.add(
                     buildItem(product, quantity)
@@ -500,11 +505,12 @@ public class ShoppingCart extends JFrame {
                 "Cart Items (" + count + ")"
         );
 
-        subtotalLabel.setText(money(subtotal));
+        if (!cartValid) itemCount.setText("Cart Items (" + count + ") - Review availability");
+        subtotalLabel.setText(cartValid ? money(subtotal) : "Unavailable");
 
-        totalLabel.setText(money(subtotal));
+        totalLabel.setText(cartValid ? money(subtotal) : "Unavailable");
 
-        checkoutButton.setEnabled(!cart.isEmpty());
+        checkoutButton.setEnabled(!cart.isEmpty() && cartValid);
 
         itemsPanel.revalidate();
 
@@ -513,6 +519,50 @@ public class ShoppingCart extends JFrame {
         revalidate();
 
         repaint();
+    }
+
+    // ===================== Database Validation =====================
+
+    private void loadCurrentProducts() {
+        liveProducts.clear();
+        cartValid = true;
+        try {
+            for (Map.Entry<Product, Integer> entry : ProductDetails.cart.entrySet()) {
+                int id = ProductDetails.getProductId(entry.getKey());
+                Map<String, Object> row = id > 0 ? DatabaseManager.getProductById(id) : null;
+                if (row != null) liveProducts.put(entry.getKey(), row);
+                if (row == null || entry.getValue() < 1 || entry.getValue() > currentStock(entry.getKey())) {
+                    cartValid = false;
+                }
+            }
+        } catch (SQLException ex) {
+            cartValid = false;
+            liveProducts.clear();
+            System.err.println("Cart database error: " + ex.getMessage());
+        }
+    }
+
+    private double currentPrice(Product product) {
+        Map<String, Object> row = liveProducts.get(product);
+        return row == null ? product.price : ((Number) row.get("price")).doubleValue();
+    }
+
+    private int currentStock(Product product) {
+        Map<String, Object> row = liveProducts.get(product);
+        if (row == null) return 0;
+        Object active = row.get("is_active");
+        if (!(Boolean.TRUE.equals(active) || (active instanceof Number && ((Number) active).intValue() != 0))) return 0;
+        return ((Number) row.get("quantity")).intValue();
+    }
+
+    public static Map<Integer, Integer> checkoutItems() {
+        Map<Integer, Integer> items = new LinkedHashMap<>();
+        for (Map.Entry<Product, Integer> entry : ProductDetails.cart.entrySet()) {
+            int id = ProductDetails.getProductId(entry.getKey());
+            if (id <= 0 || entry.getValue() <= 0) throw new IllegalStateException("Invalid cart item");
+            items.merge(id, entry.getValue(), Integer::sum);
+        }
+        return items;
     }
 
     // ===================== Empty Cart =====================
@@ -563,21 +613,15 @@ public class ShoppingCart extends JFrame {
             Product product,
             int change) {
 
-        int current = ProductDetails.cart
-                .getOrDefault(product, 0);
-
+        int current = ProductDetails.cart.getOrDefault(product, 0);
         int updated = current + change;
-
-        if (updated >= 1
-                && updated <= product.quantity) {
-
-            ProductDetails.cart.put(
-                    product,
-                    updated
-            );
-
-            refreshCart();
+        loadCurrentProducts();
+        if (updated >= 1 && (change < 0 || updated <= currentStock(product))) {
+            ProductDetails.cart.put(product, updated);
+        } else {
+            GlamDialog.showMessage(this, "Stock", "Requested quantity is unavailable.", JOptionPane.WARNING_MESSAGE);
         }
+        refreshCart();
     }
 
     // ===================== Remove Product =====================
@@ -615,6 +659,12 @@ public class ShoppingCart extends JFrame {
 
         if (ProductDetails.cart.isEmpty()) {
 
+            return;
+        }
+
+        refreshCart();
+        if (!cartValid) {
+            GlamDialog.showMessage(this, "Checkout", "Please review unavailable items or quantities before checkout.", JOptionPane.WARNING_MESSAGE);
             return;
         }
 

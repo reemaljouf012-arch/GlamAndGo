@@ -1,7 +1,8 @@
-
 package glamandgo;
 
 import java.awt.*;
+import java.sql.SQLException;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
@@ -31,6 +32,8 @@ public class AdminDashboard extends JFrame {
     private final List<PillButton> navigationButtons =
             new ArrayList<>();
 
+    private final List<Integer> appointmentIds = new ArrayList<>();
+    private JLabel totalInventory, lowInventory, outInventory;
     private JTable appointmentsTable;
     private DefaultTableModel appointmentsModel;
 
@@ -55,6 +58,9 @@ public class AdminDashboard extends JFrame {
         add(buildSidebar(), BorderLayout.WEST);
         add(buildMainArea(), BorderLayout.CENTER);
 
+        if (!UserAccount.isAdmin()) {
+            throw new IllegalStateException("Administrator login required.");
+        }
         buildPages();
         showPage("Overview");
     }
@@ -272,6 +278,9 @@ public class AdminDashboard extends JFrame {
                 break;
         }
 
+        if ("Overview".equals(page)) refreshStatistics();
+        if ("Employees".equals(page) || "Services".equals(page) || "Products".equals(page)) refreshCatalog(page);
+
         for (PillButton button : navigationButtons) {
             styleNavigationButton(
                     button,
@@ -396,12 +405,10 @@ public class AdminDashboard extends JFrame {
         page.add(Box.createVerticalStrut(30));
 
         page.add(label(
-                "Dashboard figures are based on the current in-app data.",
+                "Dashboard figures are based on the current database data.",
                 text(13),
                 PINK_700
         ));
-
-        refreshStatistics();
 
         return page;
     }
@@ -502,18 +509,17 @@ public class AdminDashboard extends JFrame {
     }
 
     private void refreshStatistics() {
-
-        if (appointmentsCount == null) {
-            return;
+        if (appointmentsCount == null) return;
+        try {
+            Map<String, Object> stats = DatabaseManager.getDashboardStats();
+            appointmentsCount.setText(String.valueOf(stats.get("total_appointments")));
+            employeesCount.setText(String.valueOf(stats.get("total_employees")));
+            servicesCount.setText(String.valueOf(stats.get("total_services")));
+            productsCount.setText(String.valueOf(stats.get("total_products")));
+        } catch (SQLException ex) {
+            for (JLabel value : new JLabel[]{appointmentsCount, employeesCount, servicesCount, productsCount}) value.setText("—");
+            databaseError(ex);
         }
-
-        appointmentsCount.setText(
-                String.valueOf(MyAppointments.appointments.size()));
-
-        employeesCount.setText("8");
-        servicesCount.setText("11");
-        productsCount.setText(
-                String.valueOf(PRODUCTS.length));
     }
 
     // ===================== Appointments =====================
@@ -587,88 +593,38 @@ public class AdminDashboard extends JFrame {
 
         page.add(actions);
 
-        refreshAppointmentsTable();
-
         return page;
     }
 
     private void refreshAppointmentsTable() {
-
-        if (appointmentsModel == null) {
-            return;
-        }
-
+        if (appointmentsModel == null) return;
         appointmentsModel.setRowCount(0);
-
-        for (MyAppointments.Appointment appointment
-                : MyAppointments.appointments) {
-
-            appointmentsModel.addRow(new Object[]{
-                appointment.serviceName,
-                appointment.employeeName,
-                appointment.date,
-                appointment.time,
-                appointment.status
-            });
-        }
-
-        appointmentsModel.fireTableDataChanged();
+        appointmentIds.clear();
+        try {
+            for (Map<String, Object> row : DatabaseManager.getAllAppointments()) {
+                appointmentIds.add(((Number) row.get("appointment_id")).intValue());
+                appointmentsModel.addRow(new Object[]{row.get("service_name"), row.get("employee_name"), row.get("appointment_date"), row.get("appointment_time"), row.get("status")});
+            }
+        } catch (SQLException ex) { databaseError(ex); }
         refreshStatistics();
     }
 
     private void updateSelectedAppointment(String newStatus) {
-
+        if (!UserAccount.isAdmin()) return;
         int selected = appointmentsTable.getSelectedRow();
-
-        if (selected < 0) {
-            showMessage(
-                    "Please select an appointment first.",
-                    "No Appointment Selected"
-            );
-            return;
+        if (selected < 0) { showMessage("Please select an appointment first.", "No Appointment Selected"); return; }
+        int row = appointmentsTable.convertRowIndexToModel(selected);
+        if (row >= appointmentIds.size()) return;
+        if (!"Upcoming".equals(appointmentsModel.getValueAt(row, 4))) {
+            showMessage("Only upcoming appointments can be updated.", "Status Unchanged"); return;
         }
-
-        int modelRow =
-                appointmentsTable.convertRowIndexToModel(selected);
-
-        if (modelRow >= MyAppointments.appointments.size()) {
-            return;
-        }
-
-        MyAppointments.Appointment appointment =
-                MyAppointments.appointments.get(modelRow);
-
-        if ("Cancelled".equals(appointment.status)
-                || "Completed".equals(appointment.status)) {
-
-            showMessage(
-                    "This appointment has already been "
-                    + appointment.status.toLowerCase() + ".",
-                    "Status Unchanged"
-            );
-            return;
-        }
-
-        boolean confirm = GlamDialog.confirm(
-                this,
-                "Confirm Status Update",
-                "Change this appointment status to "
-                + newStatus + "?",
-                "Confirm",
-                "Cancel"
-        );
-
-        if (confirm) {
-
-            appointment.status = newStatus;
-
+        int id = appointmentIds.get(row);
+        if (!GlamDialog.confirm(this, "Confirm Status Update", "Change this appointment status to " + newStatus + "?", "Confirm", "Cancel")) return;
+        try {
+            boolean updated = DatabaseManager.updateAppointmentStatus(id, newStatus);
             refreshAppointmentsTable();
-
-            showMessage(
-                    "Appointment status updated successfully.",
-                    "Update Successful"
-            );
-        }
+            showMessage(updated ? "Appointment status updated successfully." : "Appointment is no longer available for this update.", updated ? "Update Successful" : "Status Unchanged");
+        } catch (SQLException ex) { databaseError(ex); }
     }
 
     // ===================== Employees =====================
@@ -696,21 +652,6 @@ public class AdminDashboard extends JFrame {
             }
         };
 
-        String[][] employees = {
-            {"Sarah", "Hair Specialist"},
-            {"Nora", "Hair Stylist"},
-            {"Lama", "Skincare Specialist"},
-            {"Maya", "Beauty Specialist"},
-            {"Reem", "Makeup Artist"},
-            {"Hala", "Makeup Artist"},
-            {"Dana", "Nail Technician"},
-            {"Joud", "Nail Technician"}
-        };
-
-        for (String[] employee : employees) {
-            model.addRow(employee);
-        }
-
         employeesTable = createTable(model);
 
         page.add(buildTablePanel(employeesTable));
@@ -718,7 +659,7 @@ public class AdminDashboard extends JFrame {
         page.add(Box.createVerticalStrut(15));
 
         page.add(label(
-                "Employee information is currently displayed from the existing Employees page data.",
+                "Employee information is retrieved from the database.",
                 text(13),
                 MUTED
         ));
@@ -752,24 +693,6 @@ public class AdminDashboard extends JFrame {
             }
         };
 
-        String[][] services = {
-            {"Hair Styling", "Hair Care", "SAR 120"},
-            {"Hair Treatment", "Hair Care", "SAR 180"},
-            {"Hair Coloring", "Hair Care", "SAR 250"},
-            {"Facial Treatment", "Skincare", "SAR 150"},
-            {"Deep Cleansing", "Skincare", "SAR 130"},
-            {"Skin Hydration", "Skincare", "SAR 170"},
-            {"Classic Makeup", "Makeup", "SAR 200"},
-            {"Evening Makeup", "Makeup", "SAR 280"},
-            {"Manicure", "Nails", "SAR 90"},
-            {"Pedicure", "Nails", "SAR 110"},
-            {"Nail Art", "Nails", "SAR 140"}
-        };
-
-        for (String[] service : services) {
-            model.addRow(service);
-        }
-
         servicesTable = createTable(model);
 
         page.add(buildTablePanel(servicesTable));
@@ -777,7 +700,7 @@ public class AdminDashboard extends JFrame {
         page.add(Box.createVerticalStrut(15));
 
         page.add(label(
-                "Service information is currently displayed from the existing Services page data.",
+                "Service information is retrieved from the database.",
                 text(13),
                 MUTED
         ));
@@ -813,21 +736,6 @@ public class AdminDashboard extends JFrame {
             }
         };
 
-        for (Product product : PRODUCTS) {
-
-            model.addRow(new Object[]{
-                product.name,
-                product.category,
-                String.format(
-                        java.util.Locale.US,
-                        "SAR %.2f",
-                        product.price
-                ),
-                product.quantity,
-                product.salesCount
-            });
-        }
-
         productsTable = createTable(model);
 
         page.add(buildTablePanel(productsTable));
@@ -840,35 +748,14 @@ public class AdminDashboard extends JFrame {
     }
 
     private JComponent buildInventorySummary() {
-
-        int total = PRODUCTS.length;
-        int outOfStock = 0;
-        int lowStock = 0;
-
-        for (Product product : PRODUCTS) {
-
-            if (product.quantity == 0) {
-                outOfStock++;
-            } else if (product.quantity <= 5) {
-                lowStock++;
-            }
-        }
-
-        RoundedPanel summary = new RoundedPanel(
-                18, PINK_50, false);
-
-        summary.setLayout(new FlowLayout(
-                FlowLayout.LEFT, 25, 16));
-
-        summary.add(inventoryLabel(
-                "Total products: " + total));
-
-        summary.add(inventoryLabel(
-                "Low stock: " + lowStock));
-
-        summary.add(inventoryLabel(
-                "Out of stock: " + outOfStock));
-
+        RoundedPanel summary = new RoundedPanel(18, PINK_50, false);
+        summary.setLayout(new FlowLayout(FlowLayout.LEFT, 25, 16));
+        totalInventory = inventoryLabel("Total products: —");
+        lowInventory = inventoryLabel("Low stock: —");
+        outInventory = inventoryLabel("Out of stock: —");
+        summary.add(totalInventory);
+        summary.add(lowInventory);
+        summary.add(outInventory);
         return summary;
     }
 
@@ -879,6 +766,42 @@ public class AdminDashboard extends JFrame {
                 text(14),
                 PINK_800
         );
+    }
+
+    private void databaseError(SQLException ex) {
+        ex.printStackTrace();
+        GlamDialog.showMessage(this, "Database Error", "Unable to access the database. Please try again.", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private void refreshCatalog(String page) {
+        JTable table = "Employees".equals(page) ? employeesTable : "Services".equals(page) ? servicesTable : productsTable;
+        DefaultTableModel model = (DefaultTableModel) table.getModel();
+        model.setRowCount(0);
+        if ("Products".equals(page)) {
+            totalInventory.setText("Total products: —");
+            lowInventory.setText("Low stock: —");
+            outInventory.setText("Out of stock: —");
+        }
+        try {
+            if ("Employees".equals(page)) {
+                for (Map<String, Object> row : DatabaseManager.getEmployees())
+                    model.addRow(new Object[]{row.get("full_name"), row.get("specialty")});
+            } else if ("Services".equals(page)) {
+                for (Map<String, Object> row : DatabaseManager.getServices())
+                    model.addRow(new Object[]{row.get("service_name"), row.get("category_name"), String.format(java.util.Locale.US, "SAR %.2f", ((Number) row.get("price")).doubleValue())});
+            } else {
+                int low = 0, out = 0;
+                List<Map<String, Object>> rows = DatabaseManager.getProducts();
+                for (Map<String, Object> row : rows) {
+                    int stock = ((Number) row.get("quantity")).intValue();
+                    if (stock == 0) out++; else if (stock <= 5) low++;
+                    model.addRow(new Object[]{row.get("product_name"), row.get("category_name"), String.format(java.util.Locale.US, "SAR %.2f", ((Number) row.get("price")).doubleValue()), stock, row.get("sales_count")});
+                }
+                totalInventory.setText("Total products: " + rows.size());
+                lowInventory.setText("Low stock: " + low);
+                outInventory.setText("Out of stock: " + out);
+            }
+        } catch (SQLException ex) { databaseError(ex); }
     }
 
     // ===================== Shared UI Helpers =====================
@@ -988,8 +911,6 @@ public class AdminDashboard extends JFrame {
 
     public static void main(String[] args) {
 
-        SwingUtilities.invokeLater(() ->
-                new AdminDashboard().setVisible(true)
-        );
+        SwingUtilities.invokeLater(() -> new LogIn().setVisible(true));
     }
 }

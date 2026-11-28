@@ -8,6 +8,12 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -627,24 +633,72 @@ public class AppointmentBooking extends JFrame {
     // ===================== Booking =====================
 
     private void confirmBooking() {
-
-        String date = storageDateFormat.format(selectedDate);
-        String time = (String) timeCombo.getSelectedItem();
-
-        if (showConfirmationDialog(date, time)) {
-
-            MyAppointments.addAppointment(
-                    serviceName,
-                    employeeName,
-                    date,
-                    time
-            );
-
-            showSuccessDialog();
-
-            new MyAppointments().setVisible(true);
-            dispose();
+        int customerId = UserAccount.getCurrentCustomerId();
+        if (customerId <= 0) {
+            bookingWarning("Please log in as a customer to book an appointment.");
+            return;
         }
+
+        String displayDate = storageDateFormat.format(selectedDate);
+        String displayTime = (String) timeCombo.getSelectedItem();
+        if (displayTime == null) return;
+
+        String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                .format(selectedDate);
+        LocalTime startTime = LocalTime.parse(displayTime,
+                DateTimeFormatter.ofPattern("hh:mm a", Locale.US));
+        String time = startTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+        if (!LocalDateTime.of(LocalDate.parse(date), startTime)
+                .isAfter(LocalDateTime.now())) {
+            bookingWarning("Please choose a future appointment time.");
+            return;
+        }
+
+        try {
+            int serviceId = 0;
+            int employeeId = 0;
+            int matches = 0;
+            java.util.List<Map<String, Object>> employees = DatabaseManager.getEmployees();
+            for (Map<String, Object> service : DatabaseManager.getServices()) {
+                if (!serviceName.equalsIgnoreCase(String.valueOf(service.get("service_name")))) continue;
+                for (Map<String, Object> employee : employees) {
+                    if (!employeeName.equalsIgnoreCase(String.valueOf(employee.get("full_name")))) continue;
+                    if (((Number) service.get("category_id")).intValue()
+                            != ((Number) employee.get("category_id")).intValue()) continue;
+                    serviceId = ((Number) service.get("service_id")).intValue();
+                    employeeId = ((Number) employee.get("employee_id")).intValue();
+                    matches++;
+                }
+            }
+            if (matches != 1) {
+                bookingWarning("Unable to identify the selected service and employee. Please select them again.");
+                return;
+            }
+            if (!DatabaseManager.isAppointmentAvailable(employeeId, serviceId, date, time)) {
+                bookingWarning("This appointment time is unavailable. Please choose another time.");
+                return;
+            }
+            if (!showConfirmationDialog(displayDate, displayTime)) return;
+            if (!DatabaseManager.bookAppointment(customerId, employeeId, serviceId, date, time)) {
+                bookingWarning("Unable to book this appointment. Please choose another time or service.");
+                return;
+            }
+        } catch (SQLException e) {
+            System.err.println("Booking database error: " + e.getMessage());
+            GlamDialog.showMessage(this, "Database Error",
+                    "Unable to save your appointment. Please try again.",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        showSuccessDialog();
+        new MyAppointments().setVisible(true);
+        dispose();
+    }
+
+    private void bookingWarning(String message) {
+        GlamDialog.showMessage(this, "Appointment Booking", message,
+                JOptionPane.WARNING_MESSAGE);
     }
 
     // ===================== Navigation =====================

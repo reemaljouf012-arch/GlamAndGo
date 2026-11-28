@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
@@ -24,6 +26,34 @@ import static javax.swing.WindowConstants.EXIT_ON_CLOSE;
 public class Payment extends JFrame {
 
     private static final double DELIVERY_FEE = 20.0;
+    private final Map<Integer, Double> livePrices = new LinkedHashMap<>();
+    private boolean savingOrder;
+
+    private boolean loadCurrentPrices() {
+        Map<Integer, Double> prices = new LinkedHashMap<>();
+        try {
+            for (Map.Entry<Integer, Integer> item : ShoppingCart.checkoutItems().entrySet()) {
+                Map<String, Object> row = DatabaseManager.getProductById(item.getKey());
+                Object active = row == null ? null : row.get("is_active");
+                if (row == null || !(Boolean.TRUE.equals(active) ||
+                        (active instanceof Number && ((Number) active).intValue() != 0))
+                        || ((Number) row.get("quantity")).intValue() < item.getValue()) {
+                    return false;
+                }
+                prices.put(item.getKey(), ((Number) row.get("price")).doubleValue());
+            }
+            livePrices.clear();
+            livePrices.putAll(prices);
+            return !prices.isEmpty();
+        } catch (SQLException | IllegalStateException ex) {
+            System.err.println("Checkout error: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private double currentPrice(Product product) {
+        return livePrices.getOrDefault(ProductDetails.getProductId(product), product.price);
+    }
 
     // ===================== Saved Cards =====================
 
@@ -102,6 +132,7 @@ public class Payment extends JFrame {
 
         PageBody body = new PageBody();
 
+        loadCurrentPrices();
         body.add(buildHero());
         body.add(buildCheckout());
         body.add(footer(this::navigate));
@@ -1838,7 +1869,7 @@ public class Payment extends JFrame {
         ), 6);
 
         addLeft(info, label(
-                money(product.price * quantity),
+                money(currentPrice(product) * quantity),
                 heading(17f),
                 PINK_900
         ), 0);
@@ -1904,7 +1935,7 @@ public class Payment extends JFrame {
         for (Map.Entry<Product, Integer> entry
                 : ProductDetails.cart.entrySet()) {
 
-            subtotal += entry.getKey().price
+            subtotal += currentPrice(entry.getKey())
                     * entry.getValue();
         }
 
@@ -2224,7 +2255,7 @@ public class Payment extends JFrame {
 
     private void placeOrder() {
 
-        if (!validateOrder()) {
+        if (savingOrder || !validateOrder()) {
 
             return;
         }
@@ -2249,9 +2280,16 @@ public class Payment extends JFrame {
             paymentMethod = cashRadio.getText();
         }
 
+        if (!UserAccount.isCustomer() || UserAccount.getCurrentCustomerId() <= 0) {
+            showWarning("Please log in as a customer before placing an order.");
+            return;
+        }
+        if (!loadCurrentPrices()) {
+            showWarning("Unable to verify prices or stock. Please review your cart.");
+            return;
+        }
+        updateTotals();
         double total = calculateTotal();
-
-        double deliveryFee = calculateDeliveryFee();
 
         String orderAddress = "";
 
@@ -2298,17 +2336,26 @@ public class Payment extends JFrame {
             return;
         }
 
-        // ===================== Save Order in My Orders =====================
-
-        MyOrders.addOrder(
-                nameField.getText().trim(),
-                phoneField.getText().trim(),
-                receivingMethod,
-                paymentMethod,
-                orderAddress,
-                deliveryFee,
-                ProductDetails.cart
-        );
+        savingOrder = true;
+        placeOrderButton.setEnabled(false);
+        int orderId;
+        try {
+            orderId = DatabaseManager.createOrder(
+                    UserAccount.getCurrentCustomerId(),
+                    nameField.getText().trim(),
+                    phoneField.getText().trim(),
+                    receivingMethod,
+                    orderAddress,
+                    cardRadio.isSelected() ? "Card" : "Cash",
+                    cardRadio.isSelected() ? selectedCard.lastFour : null,
+                    ShoppingCart.checkoutItems());
+        } catch (SQLException | IllegalStateException ex) {
+            System.err.println("Order database error: " + ex.getMessage());
+            savingOrder = false;
+            placeOrderButton.setEnabled(true);
+            showWarning("Unable to save your order. Please check stock and try again.");
+            return;
+        }
 
         // Clear Shopping Cart After Saving Order
 
@@ -2318,7 +2365,7 @@ public class Payment extends JFrame {
 
         showPopup(
                 "Order Confirmed",
-                "Thank you for shopping at Glam & Go.",
+                "Thank you for shopping at Glam & Go.\nOrder #" + orderId,
                 "OK",
                 null
         );

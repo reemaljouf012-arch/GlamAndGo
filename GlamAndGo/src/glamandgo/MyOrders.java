@@ -1,10 +1,11 @@
-
 package glamandgo;
 
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.LocalDateTime;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -18,10 +19,10 @@ public class MyOrders extends JFrame {
 
     // ===================== Temporary Orders =====================
 
-    private static final ArrayList<Order> orders =
+    private final ArrayList<Order> orders =
             new ArrayList<>();
 
-    private static int nextOrderId = 1001;
+    private String loadError;
 
     private final JPanel ordersPanel = new JPanel();
 
@@ -39,6 +40,8 @@ public class MyOrders extends JFrame {
                 "Processing",
                 "Shipped",
                 "Delivered",
+                "Ready for Pickup",
+                "Completed",
                 "Cancelled"
             });
 
@@ -51,12 +54,11 @@ public class MyOrders extends JFrame {
         final double price;
         final int quantity;
 
-        OrderItem(Product product, int quantity) {
-
-            this.name = product.name;
-            this.image = product.image;
-            this.price = product.price;
-            this.quantity = quantity;
+        OrderItem(Map<String, Object> row) {
+            this.name = value(row, "product_name");
+            this.image = value(row, "image_path");
+            this.price = number(row, "unit_price").doubleValue();
+            this.quantity = number(row, "quantity").intValue();
         }
 
         double getTotal() {
@@ -85,45 +87,31 @@ public class MyOrders extends JFrame {
 
         String status;
 
-        Order(
-                String customerName,
-                String phone,
-                String receivingMethod,
-                String paymentMethod,
-                String address,
-                double deliveryFee,
-                Map<Product, Integer> cart) {
+        final String paymentStatus;
 
-            this.id = "ORD-" + nextOrderId++;
-            this.date = LocalDateTime.now();
-
-            this.customerName = customerName;
-            this.phone = phone;
-            this.receivingMethod = receivingMethod;
-            this.paymentMethod = paymentMethod;
-            this.address = address;
-            this.deliveryFee = deliveryFee;
-
+        Order(Map<String, Object> row, int customerId) throws SQLException {
+            int orderId = number(row, "order_id").intValue();
+            this.id = "ORD-" + orderId;
+            Object rawDate = row.get("order_date");
+            this.date = rawDate instanceof Timestamp
+                    ? ((Timestamp) rawDate).toLocalDateTime()
+                    : rawDate instanceof LocalDateTime
+                    ? (LocalDateTime) rawDate
+                    : Timestamp.valueOf(value(row, "order_date")).toLocalDateTime();
+            this.customerName = value(row, "customer_name");
+            this.phone = value(row, "phone");
+            this.receivingMethod = value(row, "receiving_method");
+            this.paymentMethod = value(row, "payment_method");
+            this.paymentStatus = value(row, "payment_status");
+            this.address = value(row, "delivery_address");
+            this.subtotal = number(row, "subtotal").doubleValue();
+            this.deliveryFee = number(row, "delivery_fee").doubleValue();
+            this.total = number(row, "total_amount").doubleValue();
+            this.status = value(row, "status");
             this.items = new ArrayList<>();
-
-            double amount = 0;
-
-            for (Map.Entry<Product, Integer> entry
-                    : cart.entrySet()) {
-
-                OrderItem item = new OrderItem(
-                        entry.getKey(),
-                        entry.getValue()
-                );
-
-                items.add(item);
-
-                amount += item.getTotal();
+            for (Map<String, Object> item : DatabaseManager.getOrderDetails(orderId, customerId)) {
+                items.add(new OrderItem(item));
             }
-
-            this.subtotal = amount;
-            this.total = subtotal + deliveryFee;
-            this.status = "Pending";
         }
 
         int getItemCount() {
@@ -138,32 +126,34 @@ public class MyOrders extends JFrame {
         }
     }
 
-    // ===================== Add New Order =====================
+    // ===================== Database Orders =====================
 
-    public static void addOrder(
-            String customerName,
-            String phone,
-            String receivingMethod,
-            String paymentMethod,
-            String address,
-            double deliveryFee,
-            Map<Product, Integer> cart) {
+    private static String value(Map<String, Object> row, String key) {
+        Object v = row.get(key);
+        return v == null ? "" : v.toString();
+    }
 
-        if (cart == null || cart.isEmpty()) {
+    private static Number number(Map<String, Object> row, String key) {
+        return (Number) row.get(key);
+    }
+
+    private void loadOrders() {
+        orders.clear();
+        loadError = null;
+        int customerId = UserAccount.getCurrentCustomerId();
+        if (customerId <= 0 || !UserAccount.isCustomer()) {
+            loadError = "Please log in as a customer to view your orders.";
             return;
         }
-
-        Order order = new Order(
-                customerName,
-                phone,
-                receivingMethod,
-                paymentMethod,
-                address,
-                deliveryFee,
-                cart
-        );
-
-        orders.add(0, order);
+        try {
+            for (Map<String, Object> row : DatabaseManager.getOrders(customerId)) {
+                orders.add(new Order(row, customerId));
+            }
+        } catch (SQLException | RuntimeException e) {
+            orders.clear();
+            loadError = "Unable to load orders. Please try again.";
+            e.printStackTrace();
+        }
     }
 
     // ===================== Constructor =====================
@@ -422,7 +412,20 @@ public class MyOrders extends JFrame {
 
     private void refreshOrders() {
 
+        loadOrders();
         ordersPanel.removeAll();
+        if (loadError != null) {
+            orderCount.setText("Orders unavailable");
+            ordersPanel.add(fullWidth(label(loadError, text(17f), PINK_800)));
+            PillButton retry = new PillButton("Retry", 15f, 24, 11)
+                    .style(PINK_800, Color.WHITE, null, PINK_950);
+            retry.addActionListener(e -> refreshOrders());
+            ordersPanel.add(retry);
+            shoppingPanel.setVisible(false);
+            ordersPanel.revalidate();
+            ordersPanel.repaint();
+            return;
+        }
 
         String selectedStatus =
                 (String) statusFilter.getSelectedItem();
@@ -1075,19 +1078,10 @@ public class MyOrders extends JFrame {
                 PINK_800
         ), 10);
 
-        String paymentStatus;
-
-        if ("Cancelled".equals(order.status)) {
-
-            paymentStatus = "Order Cancelled";
-
-        } else if (order.paymentMethod.contains("(Test)")) {
-
-            paymentStatus = "Simulated Payment";
-
-        } else {
-
-            paymentStatus = "Payment on Receipt";
+        String paymentStatus = order.paymentStatus.isEmpty()
+                ? "Payment status unavailable" : order.paymentStatus;
+        if ("Card".equals(order.paymentMethod)) {
+            paymentStatus += " (Test payment)";
         }
 
         addLeft(panel, label(
@@ -1185,9 +1179,8 @@ public class MyOrders extends JFrame {
                     PINK_100
             );
 
-            cancelButton.addActionListener(
-                    e -> cancelOrder(order)
-            );
+            cancelButton.setEnabled(false);
+            cancelButton.setToolTipText("Order cancellation is not available yet.");
 
             actions.add(cancelButton);
         }
@@ -1228,6 +1221,7 @@ public class MyOrders extends JFrame {
         addDialogRow(
                 details, "PAYMENT", order.paymentMethod
         );
+        addDialogRow(details, "PAYMENT STATUS", order.paymentStatus);
 
         if ("Home Delivery".equals(
                 order.receivingMethod)) {
@@ -1275,97 +1269,6 @@ public class MyOrders extends JFrame {
                 details,
                 null,
                 "Close"
-        );
-    }
-
-    // ===================== Cancel Order =====================
-
-    private void cancelOrder(Order order) {
-
-        if (!"Pending".equals(order.status)) {
-
-            showStyledDialog(
-                    "Cancel Order",
-                    "Unable to Cancel",
-                    "Only pending orders can be cancelled.",
-                    null,
-                    null,
-                    "Got It"
-            );
-
-            return;
-        }
-
-        JPanel details = vbox();
-
-        addDialogRow(
-                details,
-                "ORDER",
-                order.id
-        );
-
-        addDialogRow(
-                details,
-                "ITEMS",
-                String.valueOf(order.getItemCount())
-        );
-
-        addDialogRow(
-                details,
-                "STATUS",
-                order.status
-        );
-
-        addDialogRow(
-                details,
-                "TOTAL",
-                money(order.total)
-        );
-
-        boolean confirmed = showStyledDialog(
-                "Cancel Order",
-                "Are You Sure?",
-                "Please review your order before cancelling.",
-                details,
-                "Go Back",
-                "Cancel Order"
-        );
-
-        if (!confirmed) {
-            return;
-        }
-
-        order.status = "Cancelled";
-
-        refreshOrders();
-
-        JPanel cancelledDetails = vbox();
-
-        addDialogRow(
-                cancelledDetails,
-                "ORDER",
-                order.id
-        );
-
-        addDialogRow(
-                cancelledDetails,
-                "STATUS",
-                "Cancelled"
-        );
-
-        addDialogRow(
-                cancelledDetails,
-                "TOTAL",
-                money(order.total)
-        );
-
-        showStyledDialog(
-                "Order Cancelled",
-                "Order Cancelled!",
-                "Your order has been cancelled successfully.",
-                cancelledDetails,
-                null,
-                "Done"
         );
     }
 

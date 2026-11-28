@@ -584,9 +584,10 @@ static final Color PINK_950 = new Color(0x390C1F);
 
     /** Page footer (dark band). */
     static JComponent footer(Consumer<String> nav) {
-        JPanel cols = new JPanel(new GridLayout(1, 4, 40, 0));
+        JPanel cols = new JPanel(new GridLayout(1, 3, 40, 0));
         cols.setOpaque(false);
 
+        // Left: brand name and tagline
         JPanel brand = vbox();
         JLabel logo = label("Glam & Go", heading(34f), PINK_50);
         JLabel tag = htmlLabel("Beauty in every detail. Find your glow with us.", 220, "left", text(15f), PINK_200);
@@ -597,11 +598,27 @@ static final Color PINK_950 = new Color(0x390C1F);
         brand.add(tag);
         brand.add(Box.createVerticalGlue());
 
+        // Middle: Support (contact details)
+        JPanel middle = vbox();
+        JLabel supportTitle = label("Support", heading(22f), PINK_50);
+        supportTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        middle.add(supportTitle);
+        middle.add(Box.createVerticalStrut(14));
+        for (String line : new String[]{
+                "Email: hello@glamandgo.com",
+                "WhatsApp: +966 50 000 0000",
+                "Instagram: @glamandgo",
+                "TikTok: @glamandgo",
+                "X: @glamandgo"}) {
+            JLabel l = label(line, text(15f), PINK_200);
+            l.setAlignmentX(Component.CENTER_ALIGNMENT);
+            middle.add(l);
+            middle.add(Box.createVerticalStrut(8));
+        }
+        middle.add(Box.createVerticalGlue());
+
         cols.add(brand);
-        cols.add(footerColumn("Shop", new String[][]{
-                {"All Products", "Products"}, {"Hair Care", "Products"}, {"Skincare", "Products"}, {"Makeup", "Products"}}, nav));
-        cols.add(footerColumn("Support", new String[][]{
-                {"My Appointments", "My Appointments"}, {"My Orders", "My Orders"}, {"My Account", "My Account"}, {"Contact Us", "Contact Us"}}, nav));
+        cols.add(middle);
 
         JPanel join = vbox();
         JLabel jt = label("Join Glam & Go", heading(22f), PINK_50);
@@ -630,28 +647,6 @@ static final Color PINK_950 = new Color(0x390C1F);
         copy.setAlignmentX(Component.CENTER_ALIGNMENT);
         content.add(copy);
         return new Section(PINK_900, 56, 1200, content);
-    }
-
-    private static JPanel footerColumn(String title, String[][] links, Consumer<String> nav) {
-        JPanel col = vbox();
-        JLabel t = label(title, heading(22f), PINK_50);
-        t.setAlignmentX(Component.LEFT_ALIGNMENT);
-        col.add(t);
-        col.add(Box.createVerticalStrut(14));
-        for (String[] link : links) {
-            JLabel l = label(link[0], text(15f), PINK_200);
-            l.setAlignmentX(Component.LEFT_ALIGNMENT);
-            l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            l.addMouseListener(new MouseAdapter() {
-                @Override public void mouseEntered(MouseEvent e) { l.setForeground(Color.WHITE); }
-                @Override public void mouseExited(MouseEvent e)  { l.setForeground(PINK_200); }
-                @Override public void mouseClicked(MouseEvent e) { nav.accept(link[1]); }
-            });
-            col.add(l);
-            col.add(Box.createVerticalStrut(10));
-        }
-        col.add(Box.createVerticalGlue());
-        return col;
     }
 
     /** Product card: image tile + stars + name + description + price. */

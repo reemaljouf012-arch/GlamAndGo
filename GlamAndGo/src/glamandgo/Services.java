@@ -297,6 +297,8 @@ public class Services extends JFrame {
         return card;
     }
 
+    // ===================== Navigation =====================
+
     private void navigate(String page) {
         switch (page) {
             case "Home":
@@ -327,6 +329,13 @@ public class Services extends JFrame {
             case "My Orders":
             case "Orders":
                 new MyOrders().setVisible(true);
+                dispose();
+                break;
+
+            // My Account Navigation
+
+            case "My Account":
+                new MyAccount().setVisible(true);
                 dispose();
                 break;
 

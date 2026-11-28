@@ -165,6 +165,11 @@ public class Products extends JFrame {
 
                 break;
 
+            case "My Account":
+                new MyAccount().setVisible(true);
+                dispose();
+                break;
+
             default:
 
                 JOptionPane.showMessageDialog(

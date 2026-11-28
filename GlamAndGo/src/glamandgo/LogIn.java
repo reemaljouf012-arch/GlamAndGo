@@ -227,12 +227,8 @@ public class LogIn extends JFrame {
 
     private void warn(String message) {
 
-        JOptionPane.showMessageDialog(
-                this,
-                message,
-                "Login",
-                JOptionPane.WARNING_MESSAGE
-        );
+        GlamDialog.showMessage(this, "Login",
+                        message, JOptionPane.WARNING_MESSAGE);
     }
 
     private JLabel formLabel(String value) {

@@ -1269,7 +1269,6 @@ public class MyOrders extends JFrame {
         );
 
         showStyledDialog(
-                "Order Details",
                 "Your Beauty Order",
                 "Here are all your order details.",
                 details,
@@ -1285,7 +1284,6 @@ public class MyOrders extends JFrame {
         if (!"Pending".equals(order.status)) {
 
             showStyledDialog(
-                    "Cancel Order",
                     "Unable to Cancel",
                     "Only pending orders can be cancelled.",
                     null,
@@ -1323,7 +1321,6 @@ public class MyOrders extends JFrame {
         );
 
         boolean confirmed = showStyledDialog(
-                "Cancel Order",
                 "Are You Sure?",
                 "Please review your order before cancelling.",
                 details,
@@ -1360,7 +1357,6 @@ public class MyOrders extends JFrame {
         );
 
         showStyledDialog(
-                "Order Cancelled",
                 "Order Cancelled!",
                 "Your order has been cancelled successfully.",
                 cancelledDetails,
@@ -1372,221 +1368,13 @@ public class MyOrders extends JFrame {
     // ===================== Custom Styled Dialog =====================
 
     private boolean showStyledDialog(
-            String windowTitle,
             String title,
             String subtitle,
             JPanel details,
             String backText,
             String confirmText) {
-
-        final boolean[] confirmed = {false};
-
-        JDialog dialog = new JDialog(
-                this,
-                windowTitle,
-                true
-        );
-
-        dialog.setDefaultCloseOperation(
-                JDialog.DISPOSE_ON_CLOSE
-        );
-
-        dialog.setResizable(false);
-
-        JPanel root = new JPanel();
-
-        root.setLayout(
-                new BoxLayout(root, BoxLayout.Y_AXIS)
-        );
-
-        root.setBackground(Color.WHITE);
-
-        root.setBorder(new EmptyBorder(
-                38, 35, 35, 35
-        ));
-
-        // Dialog Heading
-
-        JLabel titleLabel = label(
-                title,
-                heading(38f),
-                PINK_950
-        );
-
-        titleLabel.setHorizontalAlignment(
-                SwingConstants.CENTER
-        );
-
-        root.add(fullWidth(titleLabel));
-
-        root.add(Box.createVerticalStrut(15));
-
-        JLabel subtitleLabel = htmlLabel(
-                subtitle,
-                440,
-                "center",
-                text(18f),
-                PINK_800
-        );
-
-        subtitleLabel.setHorizontalAlignment(
-                SwingConstants.CENTER
-        );
-
-        root.add(fullWidth(subtitleLabel));
-
-        root.add(Box.createVerticalStrut(32));
-
-        // Rounded Information Card
-
-        if (details != null) {
-
-            RoundedPanel card = new RoundedPanel(
-                    22,
-                    PINK_50,
-                    true
-            );
-
-            card.setLayout(new BorderLayout());
-
-            int shadow = RoundedPanel.SH;
-
-            card.setBorder(new EmptyBorder(
-                    shadow + 24,
-                    shadow + 22,
-                    shadow + 24,
-                    shadow + 22
-            ));
-
-            details.setOpaque(false);
-
-            card.add(
-                    details,
-                    BorderLayout.CENTER
-            );
-
-            root.add(fullWidth(card));
-
-            root.add(Box.createVerticalStrut(30));
-        }
-
-        // Dialog Buttons
-
-        JPanel buttons = new JPanel(
-                new FlowLayout(
-                        FlowLayout.CENTER,
-                        15,
-                        0
-                )
-        );
-
-        buttons.setOpaque(false);
-
-        if (backText != null) {
-
-            PillButton backButton = new PillButton(
-                    backText,
-                    17f,
-                    28,
-                    13
-            ).style(
-                    PINK_100,
-                    PINK_900,
-                    null,
-                    PINK_200
-            );
-
-            backButton.addActionListener(
-                    e -> dialog.dispose()
-            );
-
-            buttons.add(backButton);
-        }
-
-        PillButton confirmButton = new PillButton(
-                confirmText,
-                17f,
-                28,
-                13
-        ).style(
-                PINK_800,
-                Color.WHITE,
-                null,
-                PINK_950
-        );
-
-        confirmButton.addActionListener(e -> {
-
-            confirmed[0] = true;
-
-            dialog.dispose();
-        });
-
-        buttons.add(confirmButton);
-
-        root.add(fullWidth(buttons));
-
-        // Scrollable Content
-
-        JPanel wrapper = new JPanel(
-                new BorderLayout()
-        );
-
-        wrapper.setBackground(Color.WHITE);
-
-        wrapper.add(
-                root,
-                BorderLayout.NORTH
-        );
-
-        JScrollPane scroll = new JScrollPane(
-                wrapper,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
-        );
-
-        scroll.setBorder(null);
-
-        scroll.getViewport().setBackground(
-                Color.WHITE
-        );
-
-        scroll.getVerticalScrollBar()
-                .setUnitIncrement(20);
-
-        dialog.setContentPane(scroll);
-
-        Rectangle screen = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
-
-        int width = Math.min(
-                650,
-                screen.width - 40
-        );
-
-        root.setSize(
-                Math.max(1, width - 40),
-                Short.MAX_VALUE
-        );
-
-        root.doLayout();
-
-        int height = Math.min(
-                Math.max(
-                        360,
-                        root.getPreferredSize().height + 70
-                ),
-                screen.height - 60
-        );
-
-        dialog.setSize(width, height);
-
-        dialog.setLocationRelativeTo(this);
-
-        dialog.setVisible(true);
-
-        return confirmed[0];
+        return GlamDialog.show(this, title, subtitle, details, confirmText, backText,
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     // ===================== Dialog Information Row =====================
@@ -1710,7 +1498,6 @@ public class MyOrders extends JFrame {
             default:
 
                 showStyledDialog(
-                        "Glam & Go",
                         "Coming Soon!",
                         page + " page is not connected yet.",
                         null,

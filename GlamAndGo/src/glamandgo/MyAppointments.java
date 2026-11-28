@@ -345,7 +345,6 @@ public class MyAppointments extends JFrame {
         }
 
         boolean confirmed = showAppointmentDialog(
-                "Cancel Appointment",
                 "Are You Sure?",
                 "Please review your appointment before cancelling.",
                 appointment,
@@ -361,7 +360,6 @@ public class MyAppointments extends JFrame {
         refreshAppointments();
 
         showAppointmentDialog(
-                "Appointment Cancelled",
                 "Booking Cancelled!",
                 "Your appointment has been cancelled successfully.",
                 appointment,
@@ -372,286 +370,22 @@ public class MyAppointments extends JFrame {
     // ===================== Styled Appointment Dialog =====================
 
     private boolean showAppointmentDialog(
-            String windowTitle,
             String title,
             String subtitle,
             Appointment appointment,
             boolean success) {
-
-        JDialog dialog = new JDialog(
-                this,
-                windowTitle,
-                true
-        );
-
-        dialog.setDefaultCloseOperation(
-                JDialog.DISPOSE_ON_CLOSE
-        );
-
-        dialog.setResizable(false);
-
-        final boolean[] confirmed = {false};
-
-        JPanel root = new JPanel(new BorderLayout(0, 28));
-
-        root.setBackground(Color.WHITE);
-
-        root.setBorder(new EmptyBorder(
-                38, 35, 35, 35
-        ));
-
-        // ===================== Dialog Header =====================
-
-        JPanel header = vbox();
-
-        JLabel titleLabel = label(
-                title,
-                heading(38f),
-                PINK_950
-        );
-
-        titleLabel.setAlignmentX(
-                Component.CENTER_ALIGNMENT
-        );
-
-        JLabel subtitleLabel = htmlLabel(
-                subtitle,
-                450,
-                "center",
-                text(17f),
-                PINK_800
-        );
-
-        subtitleLabel.setAlignmentX(
-                Component.CENTER_ALIGNMENT
-        );
-
-        header.add(titleLabel);
-
-        header.add(Box.createVerticalStrut(15));
-
-        header.add(subtitleLabel);
-
-        root.add(header, BorderLayout.NORTH);
-
-        // ===================== Appointment Details =====================
-
-        RoundedPanel details = new RoundedPanel(
-                24,
-                PINK_50,
-                true
-        );
-
-        details.setLayout(new BoxLayout(
-                details,
-                BoxLayout.Y_AXIS
-        ));
-
-        int s = RoundedPanel.SH;
-
-        details.setBorder(new EmptyBorder(
-                s + 25,
-                s + 24,
-                s + 25,
-                s + 24
-        ));
-
-        details.add(dialogRow(
-                "SERVICE",
-                appointment.serviceName
-        ));
-
-        details.add(Box.createVerticalStrut(22));
-
-        details.add(dialogRow(
-                "SPECIALIST",
-                appointment.employeeName
-        ));
-
-        details.add(Box.createVerticalStrut(22));
-
-        details.add(dialogRow(
-                "DATE",
-                appointment.date
-        ));
-
-        details.add(Box.createVerticalStrut(22));
-
-        details.add(dialogRow(
-                "TIME",
-                appointment.time
-        ));
-
+        String details = subtitle + "\n\nService: " + appointment.serviceName
+                + "\nSpecialist: " + appointment.employeeName + "\nDate: " + appointment.date
+                + "\nTime: " + appointment.time;
         if (success) {
-
-            details.add(Box.createVerticalStrut(22));
-
-            JSeparator separator = new JSeparator();
-
-            separator.setForeground(PINK_300);
-
-            separator.setMaximumSize(
-                    new Dimension(Integer.MAX_VALUE, 1)
-            );
-
-            details.add(separator);
-
-            details.add(Box.createVerticalStrut(20));
-
-            details.add(dialogRow(
-                    "STATUS",
-                    appointment.status
-            ));
+            details += "\nStatus: " + appointment.status;
         }
-
-        root.add(details, BorderLayout.CENTER);
-
-        // ===================== Dialog Buttons =====================
-
-        JPanel buttons = new JPanel(
-                new FlowLayout(
-                        FlowLayout.CENTER,
-                        15,
-                        0
-                )
-        );
-
-        buttons.setOpaque(false);
-
-        if (!success) {
-
-            PillButton backButton = new PillButton(
-                    "Go Back",
-                    17f,
-                    28,
-                    13
-            ).style(
-                    PINK_100,
-                    PINK_900,
-                    PINK_300,
-                    PINK_200
-            );
-
-            backButton.addActionListener(e ->
-                    dialog.dispose()
-            );
-
-            buttons.add(backButton);
-        }
-
-        PillButton confirmButton = new PillButton(
-                success ? "Done" : "Cancel Booking",
-                17f,
-                28,
-                13
-        ).style(
-                PINK_800,
-                Color.WHITE,
-                null,
-                PINK_950
-        );
-
-        confirmButton.addActionListener(e -> {
-
-            confirmed[0] = true;
-
-            dialog.dispose();
-        });
-
-        buttons.add(confirmButton);
-
-        root.add(buttons, BorderLayout.SOUTH);
-
-        // ===================== Responsive Dialog =====================
-
-        JPanel wrapper = new JPanel(new BorderLayout());
-
-        wrapper.setBackground(Color.WHITE);
-
-        wrapper.add(root, BorderLayout.NORTH);
-
-        JScrollPane scroll = new JScrollPane(
-                wrapper,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
-        );
-
-        scroll.setBorder(null);
-
-        scroll.getViewport().setBackground(Color.WHITE);
-
-        scroll.getVerticalScrollBar().setUnitIncrement(20);
-
-        dialog.setContentPane(scroll);
-
-        Dimension preferred = root.getPreferredSize();
-
-        Rectangle screen = GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
-
-        int width = Math.min(
-                Math.max(650, preferred.width + 35),
-                screen.width - 40
-        );
-
-        int height = Math.min(
-                preferred.height + 65,
-                screen.height - 60
-        );
-
-        dialog.setSize(width, height);
-
-        dialog.setLocationRelativeTo(this);
-
-        dialog.setVisible(true);
-
-        return confirmed[0];
+        return GlamDialog.show(this, title, details, null, success ? "Done" : "Cancel Booking",
+                success ? null : "Go Back", JOptionPane.INFORMATION_MESSAGE);
     }
 
     // ===================== Dialog Details Row =====================
 
-    private JComponent dialogRow(
-            String title,
-            String value) {
-
-        JPanel row = new JPanel(
-                new BorderLayout(20, 0)
-        );
-
-        row.setOpaque(false);
-
-        JLabel titleLabel = label(
-                title,
-                text(15f),
-                PINK_700
-        );
-
-        String safeValue = value == null ? "" : value
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
-
-        JLabel valueLabel = htmlLabel(
-                safeValue,
-                225,
-                "right",
-                text(17f),
-                PINK_950
-        );
-
-        valueLabel.setHorizontalAlignment(
-                SwingConstants.RIGHT
-        );
-
-        row.add(titleLabel, BorderLayout.WEST);
-
-        row.add(valueLabel, BorderLayout.CENTER);
-
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        return fixedHeight(row);
-    }
 
     // ===================== Navigation =====================
 
@@ -707,12 +441,8 @@ public class MyAppointments extends JFrame {
 
             default:
 
-                JOptionPane.showMessageDialog(
-                        this,
-                        "\"" + page + "\" page is not connected yet.",
-                        "Glam & Go",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                GlamDialog.showMessage(this, "Glam & Go",
+                        "\"" + page + "\" page is not connected yet.", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 

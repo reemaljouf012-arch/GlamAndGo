@@ -315,12 +315,8 @@ public class Home extends JFrame {
                 break;
             
             default:
-                JOptionPane.showMessageDialog(
-                        this,
-                        "\"" + page + "\" page is not connected yet.",
-                        "Glam & Go",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                GlamDialog.showMessage(this, "Glam & Go",
+                        "\"" + page + "\" page is not connected yet.", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -778,7 +774,7 @@ public class Home extends JFrame {
 
         if (userName == null || userName.trim().isEmpty()) {
 
-            showReviewMessage("Login Required", "Login Required",
+            showReviewMessage("Login Required",
                     "Please log in to your account before adding a review.", "Got It");
 
             return;
@@ -841,15 +837,10 @@ public class Home extends JFrame {
         form.add(Box.createVerticalStrut(7));
         form.add(commentScroll);
 
-        int result = JOptionPane.showConfirmDialog(
-                this,
-                form,
-                "Share Your Experience",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-        );
+        boolean submitted = GlamDialog.show(this, "Share Your Experience", "", form,
+                "Submit", "Cancel", JOptionPane.PLAIN_MESSAGE);
 
-        if (result != JOptionPane.OK_OPTION) {
+        if (!submitted) {
             return;
         }
 
@@ -857,12 +848,8 @@ public class Home extends JFrame {
 
         if (comment.isEmpty()) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Please write your review before submitting.",
-                    "Empty Review",
-                    JOptionPane.WARNING_MESSAGE
-            );
+            GlamDialog.showMessage(this, "Empty Review",
+                        "Please write your review before submitting.", JOptionPane.WARNING_MESSAGE);
 
             return;
         }
@@ -876,8 +863,8 @@ public class Home extends JFrame {
         reviewsGrid.revalidate();
         reviewsGrid.repaint();
 
-        showReviewMessage("Review Submitted", "Thank You!",
-                    "Your review has been added successfully.<br><br>We appreciate your feedback.", "Done");
+        showReviewMessage("Thank You!",
+                    "Your review has been added successfully.\n\nWe appreciate your feedback.", "Done");
     }
 
     // ===================== Review Card =====================
@@ -943,40 +930,9 @@ public class Home extends JFrame {
         return card;
     }
 
-    private void showReviewMessage(String windowTitle, String title,
+    private void showReviewMessage(String title,
             String message, String buttonText) {
-        JDialog dialog = new JDialog(this, windowTitle, true);
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dialog.setResizable(false);
-        JPanel root = new JPanel();
-        root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
-        root.setBackground(Color.WHITE);
-        root.setBorder(new EmptyBorder(40, 35, 35, 35));
-        JLabel titleLabel = label(title, heading(38f), PINK_950);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        root.add(titleLabel);
-        root.add(Box.createVerticalStrut(25));
-        RoundedPanel messageCard = new RoundedPanel(24, PINK_50, true);
-        messageCard.setLayout(new BorderLayout());
-        int s = RoundedPanel.SH;
-        messageCard.setBorder(new EmptyBorder(s + 28, s + 25, s + 28, s + 25));
-        JLabel messageLabel = htmlLabel(message, 420, "center", text(18f), PINK_800);
-        messageLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        messageCard.add(messageLabel, BorderLayout.CENTER);
-        messageCard.setAlignmentX(Component.CENTER_ALIGNMENT);
-        root.add(messageCard);
-        root.add(Box.createVerticalStrut(30));
-        PillButton doneButton = new PillButton(buttonText, 17f, 35, 13)
-                .style(PINK_800, Color.WHITE, null, PINK_950);
-        doneButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        doneButton.addActionListener(e -> dialog.dispose());
-        root.add(doneButton);
-        dialog.setContentPane(root);
-        dialog.getRootPane().setDefaultButton(doneButton);
-        dialog.pack();
-        dialog.setSize(Math.max(580, dialog.getWidth()), dialog.getHeight() + 15);
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
+        GlamDialog.show(this, title, message, null, buttonText, null, JOptionPane.INFORMATION_MESSAGE);
     }
 
     // ===================== Main =====================

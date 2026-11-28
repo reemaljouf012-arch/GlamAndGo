@@ -1528,13 +1528,9 @@ public class Payment extends JFrame {
             JDialog dialog,
             String message) {
 
-        showPopup(
-                dialog,
-                "Invalid Card Details",
+        GlamDialog.showMessage(dialog, "Invalid Card Details",
                 message,
-                "OK",
-                null
-        );
+                JOptionPane.WARNING_MESSAGE);
     }
 
     // ===================== Dialog Field Helper =====================
@@ -1588,7 +1584,7 @@ public class Payment extends JFrame {
     private void removeSavedCard(
             PaymentCardStore.SavedCard card) {
 
-        boolean remove = showPopup(
+        boolean remove = GlamDialog.confirm(this,
                 "Remove Card",
                 "Remove " + card.cardType
                 + " ending in " + card.lastFour + "?",
@@ -2057,169 +2053,6 @@ public class Payment extends JFrame {
         return true;
     }
 
-    // ===================== Glam & Go Message Window =====================
-
-    /**
-     * Shows a message in the site's pink style.
-     * cancelText == null  -> one button (information).
-     * Returns true if the user pressed the main button.
-     * If anything goes wrong, a normal message is shown instead so the order never gets stuck.
-     */
-    private boolean showPopup(
-            String title,
-            String message,
-            String okText,
-            String cancelText) {
-
-        return showPopup(this, title, message, okText, cancelText);
-    }
-
-    private boolean showPopup(
-            Window owner,
-            String title,
-            String message,
-            String okText,
-            String cancelText) {
-
-        try {
-
-            JDialog dialog = new JDialog(
-                    owner,
-                    Dialog.ModalityType.APPLICATION_MODAL
-            );
-
-            boolean[] result = new boolean[1];
-
-            JPanel card = popupCard(
-                    title,
-                    message,
-                    okText,
-                    cancelText,
-                    () -> {
-                        result[0] = true;
-                        dialog.dispose();
-                    },
-                    dialog::dispose
-            );
-
-            dialog.setUndecorated(true);
-
-            dialog.setContentPane(card);
-
-            dialog.getRootPane().registerKeyboardAction(
-                    e -> dialog.dispose(),
-                    KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
-                    JComponent.WHEN_IN_FOCUSED_WINDOW
-            );
-
-            dialog.pack();
-
-            dialog.setLocationRelativeTo(owner);
-
-            dialog.setVisible(true);
-
-            return result[0];
-
-        } catch (Exception ex) {
-
-            if (cancelText == null) {
-
-                JOptionPane.showMessageDialog(
-                        owner,
-                        message,
-                        title,
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-
-                return true;
-            }
-
-            return JOptionPane.showConfirmDialog(
-                    owner,
-                    message,
-                    title,
-                    JOptionPane.OK_CANCEL_OPTION
-            ) == JOptionPane.OK_OPTION;
-        }
-    }
-
-    private static JPanel popupCard(
-            String title,
-            String message,
-            String okText,
-            String cancelText,
-            Runnable onOk,
-            Runnable onCancel) {
-
-        JPanel card = new JPanel();
-
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-
-        card.setBackground(PINK_50);
-
-        card.setBorder(
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(PINK_300, 2),
-                        new EmptyBorder(28, 34, 26, 34)
-                )
-        );
-
-        JLabel titleLabel = label(title, heading(26f), PINK_900);
-
-        titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        card.add(titleLabel);
-
-        card.add(Box.createVerticalStrut(14));
-
-        String html = message
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\n", "<br>");
-
-        JLabel messageLabel = new JLabel(
-                "<html><div style='width:360px'>" + html + "</div></html>"
-        );
-
-        messageLabel.setFont(text(16f));
-
-        messageLabel.setForeground(PINK_800);
-
-        messageLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        card.add(messageLabel);
-
-        card.add(Box.createVerticalStrut(26));
-
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-
-        buttons.setOpaque(false);
-
-        buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        if (cancelText != null) {
-
-            PillButton cancel = new PillButton(cancelText, 15f, 26, 9)
-                    .style(null, PINK_800, PINK_800, PINK_100);
-
-            cancel.addActionListener(e -> onCancel.run());
-
-            buttons.add(cancel);
-        }
-
-        PillButton ok = new PillButton(okText, 15f, 30, 9)
-                .style(PINK_800, Color.WHITE, null, PINK_950);
-
-        ok.addActionListener(e -> onOk.run());
-
-        buttons.add(ok);
-
-        card.add(fixedHeight(buttons));
-
-        return card;
-    }
-
     // ===================== Place Order =====================
 
     private void placeOrder() {
@@ -2275,7 +2108,7 @@ public class Payment extends JFrame {
 
         // Confirm Order
 
-        boolean confirmed = showPopup(
+        boolean confirmed = GlamDialog.confirm(this,
                 "Confirm Order",
                 "Please review your order:\n\n"
                 + "Customer: "
@@ -2316,12 +2149,9 @@ public class Payment extends JFrame {
 
         // Order Confirmation
 
-        showPopup(
+        GlamDialog.showMessage(this,
                 "Order Confirmed",
-                "Thank you for shopping at Glam & Go.",
-                "OK",
-                null
-        );
+                "Thank you for shopping at Glam & Go.", JOptionPane.INFORMATION_MESSAGE);
 
         // Open My Orders
 
@@ -2389,12 +2219,9 @@ public class Payment extends JFrame {
 
             default:
 
-                showPopup(
-                        "Glam & Go",
+                GlamDialog.showMessage(this, "Glam & Go",
                         page + " page is not connected yet.",
-                        "OK",
-                        null
-                );
+                JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -2517,12 +2344,9 @@ public class Payment extends JFrame {
 
     private void showWarning(String message) {
 
-        showPopup(
-                "Glam & Go",
+        GlamDialog.showMessage(this, "Glam & Go",
                 message,
-                "OK",
-                null
-        );
+                JOptionPane.WARNING_MESSAGE);
     }
 
     // ===================== Product Image =====================

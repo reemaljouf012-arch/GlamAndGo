@@ -651,15 +651,11 @@ public class AdminDashboard extends JFrame {
             return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(
-                this,
+        boolean confirmed = GlamDialog.confirm(this, "Confirm Status Update",
                 "Change this appointment status to "
-                + newStatus + "?",
-                "Confirm Status Update",
-                JOptionPane.YES_NO_OPTION
-        );
+                + newStatus + "?", "Update", "Cancel");
 
-        if (choice == JOptionPane.YES_OPTION) {
+        if (confirmed) {
 
             appointment.status = newStatus;
 
@@ -978,12 +974,8 @@ public class AdminDashboard extends JFrame {
 
     private void showMessage(String message, String title) {
 
-        JOptionPane.showMessageDialog(
-                this,
-                message,
-                title,
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        GlamDialog.showMessage(this, title,
+                        message, JOptionPane.INFORMATION_MESSAGE);
     }
 
     // ===================== Main =====================

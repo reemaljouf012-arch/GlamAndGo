@@ -176,7 +176,7 @@ public class Employees extends JFrame {
         );
 
         JLabel rating = label(
-                "★ " + employee.rating
+                "? " + employee.rating
                         + "  (" + employee.reviews + " reviews)",
                 text(15),
                 PINK_800
@@ -412,12 +412,8 @@ public class Employees extends JFrame {
 
             default:
 
-                JOptionPane.showMessageDialog(
-                        this,
-                        "\"" + page + "\" page is not connected yet.",
-                        "Glam & Go",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                GlamDialog.showMessage(this, "Glam & Go",
+                        "\"" + page + "\" page is not connected yet.", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 

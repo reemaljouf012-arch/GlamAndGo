@@ -557,13 +557,9 @@ public class Services extends JFrame {
 
             default:
 
-                JOptionPane.showMessageDialog(
-                        this,
+                GlamDialog.showMessage(this, "Glam & Go",
                         "\"" + page
-                        + "\" page is not connected yet.",
-                        "Glam & Go",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                        + "\" page is not connected yet.", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 

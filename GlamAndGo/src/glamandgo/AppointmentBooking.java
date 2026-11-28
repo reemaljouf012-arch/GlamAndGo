@@ -468,160 +468,19 @@ public class AppointmentBooking extends JFrame {
     // ===================== Confirmation Dialog =====================
 
     private boolean showConfirmationDialog(String date, String time) {
-
-        final boolean[] confirmed = {false};
-
-        JDialog dialog = new JDialog(
-                this, "Confirm Appointment", true
-        );
-
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dialog.setSize(490, 490);
-        dialog.setResizable(false);
-        dialog.setLocationRelativeTo(this);
-
-        JPanel main = new JPanel();
-        main.setLayout(new BoxLayout(main, BoxLayout.Y_AXIS));
-        main.setBackground(Color.WHITE);
-        main.setBorder(new EmptyBorder(35, 40, 30, 40));
-
-        JLabel title = label(
-                "Almost There!", heading(29), PINK_950
-        );
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel subtitle = label(
-                "Please review your appointment details.",
-                text(14), PINK_800
-        );
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        main.add(title);
-        main.add(Box.createVerticalStrut(10));
-        main.add(subtitle);
-        main.add(Box.createVerticalStrut(25));
-
-        RoundedPanel details = new RoundedPanel(20, PINK_50, true);
-        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
-        details.setBorder(new EmptyBorder(22, 22, 22, 22));
-        details.setMaximumSize(new Dimension(410, 180));
-
-        addDetail(details, "SERVICE", serviceName);
-        addDetail(details, "SPECIALIST", employeeName);
-        addDetail(details, "DATE", date);
-        addDetail(details, "TIME", time);
-
-        main.add(details);
-        main.add(Box.createVerticalStrut(27));
-
-        JPanel buttons = new JPanel(
-                new FlowLayout(FlowLayout.CENTER, 12, 0)
-        );
-        buttons.setOpaque(false);
-
-        PillButton back = new PillButton("Go Back", 14, 25, 10);
-        back.style(PINK_100, PINK_900, null, PINK_200);
-
-        PillButton confirm = new PillButton(
-                "Confirm Booking", 14, 25, 10
-        );
-        confirm.style(PINK_800, Color.WHITE, null, PINK_900);
-
-        back.addActionListener(e -> dialog.dispose());
-
-        confirm.addActionListener(e -> {
-            confirmed[0] = true;
-            dialog.dispose();
-        });
-
-        buttons.add(back);
-        buttons.add(confirm);
-        main.add(buttons);
-
-        dialog.setContentPane(main);
-        dialog.setVisible(true);
-
-        return confirmed[0];
+        return GlamDialog.confirm(this, "Confirm Appointment",
+                "Please review your appointment details.\n\nService: " + serviceName
+                + "\nSpecialist: " + employeeName + "\nDate: " + date + "\nTime: " + time,
+                "Confirm Booking", "Go Back");
     }
 
-    private void addDetail(JPanel panel, String title, String value) {
-
-        JPanel row = new JPanel(new BorderLayout(10, 0));
-        row.setOpaque(false);
-        row.setMaximumSize(new Dimension(370, 30));
-
-        JLabel titleLabel = label(title, text(12), PINK_700);
-
-        JLabel valueLabel = new JLabel(value);
-        valueLabel.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        valueLabel.setForeground(PINK_950);
-        valueLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-
-        row.add(titleLabel, BorderLayout.WEST);
-        row.add(valueLabel, BorderLayout.EAST);
-
-        panel.add(row);
-        panel.add(Box.createVerticalStrut(9));
-    }
 
     // ===================== Success Dialog =====================
 
     private void showSuccessDialog() {
-
-        JDialog dialog = new JDialog(
-                this, "Booking Successful", true
-        );
-
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dialog.setSize(440, 370);
-        dialog.setResizable(false);
-        dialog.setLocationRelativeTo(this);
-
-        JPanel main = new JPanel();
-        main.setLayout(new BoxLayout(main, BoxLayout.Y_AXIS));
-        main.setBackground(Color.WHITE);
-        main.setBorder(new EmptyBorder(35, 35, 30, 35));
-
-        JLabel confirmed = label(
-                "BOOKING CONFIRMED", heading(15), PINK_700
-        );
-        confirmed.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel title = label(
-                "You're All Set!", heading(30), PINK_950
-        );
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel subtitle = htmlLabel(
-                "Your appointment has been booked successfully.<br>"
-                + "We can't wait to see you!",
-                330, "center", text(15), PINK_800
-        );
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel service = label(
-                serviceName + " with " + employeeName,
-                text(14), PINK_700
-        );
-        service.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        PillButton done = new PillButton("Done", 15, 35, 10);
-        done.style(PINK_800, Color.WHITE, null, PINK_900);
-        done.setAlignmentX(Component.CENTER_ALIGNMENT);
-        done.addActionListener(e -> dialog.dispose());
-
-        main.add(confirmed);
-        main.add(Box.createVerticalStrut(20));
-        main.add(title);
-        main.add(Box.createVerticalStrut(12));
-        main.add(subtitle);
-        main.add(Box.createVerticalStrut(18));
-        main.add(service);
-        main.add(Box.createVerticalStrut(25));
-        main.add(done);
-
-        dialog.setContentPane(main);
-        dialog.setVisible(true);
+        GlamDialog.show(this, "Booking Confirmed",
+                "Your appointment has been booked successfully.\nWe can't wait to see you!\n\n"
+                + serviceName + " with " + employeeName, null, "Done", null, JOptionPane.INFORMATION_MESSAGE);
     }
 
     // ===================== Booking =====================
@@ -681,12 +540,8 @@ public class AppointmentBooking extends JFrame {
                 break;
 
             default:
-                JOptionPane.showMessageDialog(
-                        this,
-                        "\"" + page + "\" page is not connected yet.",
-                        "Glam & Go",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                GlamDialog.showMessage(this, "Glam & Go",
+                        "\"" + page + "\" page is not connected yet.", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 }

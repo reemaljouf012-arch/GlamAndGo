@@ -348,7 +348,7 @@ public class PaymentMethods extends JFrame {
 
         JLabel cardType = label(
                 card.cardType
-                + "  ••••  "
+                + "    "
                 + card.lastFour,
                 heading(22f),
                 PINK_900
@@ -812,19 +812,14 @@ public class PaymentMethods extends JFrame {
     private void removeCard(
             PaymentCardStore.SavedCard card) {
 
-        int result = JOptionPane.showConfirmDialog(
-                this,
+        boolean confirmed = GlamDialog.confirm(this, "Remove Card",
                 "Are you sure you want to remove "
                 + card.cardType
                 + " ending in "
                 + card.lastFour
-                + "?",
-                "Remove Card",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE
-        );
+                + "?", "Remove", "Cancel");
 
-        if (result == JOptionPane.YES_OPTION) {
+        if (confirmed) {
 
             PaymentCardStore.removeCard(card);
 
@@ -1108,12 +1103,8 @@ public class PaymentMethods extends JFrame {
 
             default:
 
-                JOptionPane.showMessageDialog(
-                        this,
-                        page + " page is not connected yet.",
-                        "Glam & Go",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                GlamDialog.showMessage(this, "Glam & Go",
+                        page + " page is not connected yet.", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -1142,12 +1133,8 @@ public class PaymentMethods extends JFrame {
             Component parent,
             String message) {
 
-        JOptionPane.showMessageDialog(
-                parent,
-                message,
-                "Invalid Card Details",
-                JOptionPane.WARNING_MESSAGE
-        );
+        GlamDialog.showMessage(parent, "Invalid Card Details",
+                        message, JOptionPane.WARNING_MESSAGE);
     }
 
     // ===================== Main =====================

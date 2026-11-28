@@ -626,7 +626,8 @@ static final Color PINK_950 = new Color(0x390C1F);
         RoundedField email = new RoundedField("Email Address", 230, PINK_100, PINK_100);
         PillButton send = new PillButton("Send", 16f, 30, 10).style(PINK_300, PINK_950, null, PINK_200);
         send.addActionListener(e -> {
-            JOptionPane.showMessageDialog(null, "Thank you for subscribing!", "Glam & Go", JOptionPane.INFORMATION_MESSAGE);
+            GlamDialog.showMessage(send, "Glam & Go",
+                        "Thank you for subscribing!", JOptionPane.INFORMATION_MESSAGE);
             email.setText("");
         });
         for (JComponent c : new JComponent[]{jt, jd, email, send}) c.setAlignmentX(Component.LEFT_ALIGNMENT);

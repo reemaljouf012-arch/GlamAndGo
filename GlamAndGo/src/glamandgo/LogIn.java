@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import javax.swing.*;
@@ -223,17 +222,19 @@ public class LogIn extends JFrame {
         return null;
     }
 
-    // ===================== Styling =====================
+    // ===================== Styled Messages =====================
 
     private void warn(String message) {
 
-        JOptionPane.showMessageDialog(
+        GlamDialog.showMessage(
                 this,
-                message,
                 "Login",
+                message,
                 JOptionPane.WARNING_MESSAGE
         );
     }
+
+    // ===================== Styling =====================
 
     private JLabel formLabel(String value) {
         return label(value, text(14f), PINK_950);

@@ -8,6 +8,12 @@ import static glamandgo.Theme.*;
 
 public final class GlamDialog {
 
+    private static final Color BACKGROUND = Color.WHITE;
+    private static final Color BORDER = new Color(232, 207, 215);
+    private static final Color TITLE = new Color(112, 65, 79);
+    private static final Color BODY = new Color(105, 91, 96);
+    private static final Color PRIMARY = new Color(151, 83, 105);
+
     private GlamDialog() {
     }
 
@@ -32,49 +38,26 @@ public final class GlamDialog {
         dialog.setUndecorated(true);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
-        JPanel card = createCard(title, message);
+        JPanel content = createContent(title, message);
 
-        Color accent = messageType == JOptionPane.ERROR_MESSAGE
-                ? new Color(170, 65, 75)
-                : messageType == JOptionPane.WARNING_MESSAGE
-                ? new Color(176, 119, 55)
-                : PINK_800;
-
-        JLabel line = new JLabel();
-        line.setOpaque(true);
-        line.setBackground(accent);
-        line.setPreferredSize(new Dimension(5, 1));
-
-        JPanel content = new JPanel(new BorderLayout(0, 18));
-        content.setBackground(PINK_50);
-        content.setBorder(new EmptyBorder(25, 28, 24, 28));
-
-        content.add(card, BorderLayout.CENTER);
-
+        String buttonText = "Got it";
         PillButton close = new PillButton(
-                "Got it", 14f, 25, 10
-        ).style(PINK_800, Color.WHITE, null, PINK_950);
+                buttonText, 12f, 17, 8
+        ).style(PRIMARY, Color.WHITE, null, TITLE);
 
         JPanel actions = new JPanel(
                 new FlowLayout(FlowLayout.RIGHT, 0, 0)
         );
         actions.setOpaque(false);
         actions.add(close);
-
         content.add(actions, BorderLayout.SOUTH);
-
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(PINK_300);
-        wrapper.setBorder(BorderFactory.createLineBorder(PINK_300));
-        wrapper.add(line, BorderLayout.WEST);
-        wrapper.add(content, BorderLayout.CENTER);
 
         close.addActionListener(e -> dialog.dispose());
 
-        dialog.setContentPane(wrapper);
+        dialog.setContentPane(createWrapper(content));
         dialog.getRootPane().setDefaultButton(close);
         dialog.pack();
-        dialog.setMinimumSize(new Dimension(360, dialog.getHeight()));
+        dialog.setMinimumSize(new Dimension(310, dialog.getHeight()));
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
     }
@@ -102,94 +85,94 @@ public final class GlamDialog {
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
         boolean[] confirmed = {false};
-
-        JPanel content = new JPanel(new BorderLayout(0, 20));
-        content.setBackground(PINK_50);
-        content.setBorder(new EmptyBorder(25, 28, 24, 28));
-
-        content.add(createCard(title, message), BorderLayout.CENTER);
+        JPanel content = createContent(title, message);
 
         PillButton cancel = new PillButton(
                 cancelText == null ? "Cancel" : cancelText,
-                14f, 20, 10
-        ).style(Color.WHITE, PINK_800, PINK_300, PINK_100);
+                12f, 16, 8
+        ).style(Color.WHITE, PRIMARY, BORDER, new Color(250, 245, 247));
 
         PillButton accept = new PillButton(
                 confirmText == null ? "Confirm" : confirmText,
-                14f, 22, 10
-        ).style(PINK_800, Color.WHITE, null, PINK_950);
+                12f, 18, 8
+        ).style(PRIMARY, Color.WHITE, null, TITLE);
 
         JPanel actions = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 10, 0)
+                new FlowLayout(FlowLayout.RIGHT, 8, 0)
         );
         actions.setOpaque(false);
         actions.add(cancel);
         actions.add(accept);
-
         content.add(actions, BorderLayout.SOUTH);
 
-        cancel.addActionListener(e -> dialog.dispose());accept.addActionListener(e -> {
+        cancel.addActionListener(e -> dialog.dispose());
+        accept.addActionListener(e -> {
             confirmed[0] = true;
             dialog.dispose();
         });
 
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(PINK_300);
-        wrapper.setBorder(BorderFactory.createLineBorder(PINK_300));
-        wrapper.add(content, BorderLayout.CENTER);
-
-        dialog.setContentPane(wrapper);
+        dialog.setContentPane(createWrapper(content));
         dialog.getRootPane().setDefaultButton(accept);
         dialog.pack();
-        dialog.setMinimumSize(new Dimension(390, dialog.getHeight()));
+        dialog.setMinimumSize(new Dimension(340, dialog.getHeight()));
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
 
         return confirmed[0];
     }
 
-    // ===================== Dialog Content =====================
+    // ===================== Shared Design =====================
 
-    private static JPanel createCard(
-            String title,
-            String message) {
+    private static JPanel createContent(String title, String message) {
 
-        JPanel panel = new JPanel(
-                new BorderLayout(0, 14)
-        );
-        panel.setBackground(PINK_50);
+        JPanel content = new JPanel(new BorderLayout(0, 10));
+        content.setBackground(BACKGROUND);
+        content.setBorder(new EmptyBorder(17, 19, 15, 19));
 
-        JLabel heading = label(
-                title,
-                heading(23f),
-                PINK_900
+        JLabel headingLabel = label(
+                title == null ? "" : title,
+                heading(17f),
+                TITLE
         );
 
         JTextArea description = new JTextArea(
                 message == null ? "" : message
         );
-
-        description.setFont(text(15f));
-        description.setForeground(PINK_800);
-        description.setBackground(PINK_50);
+        description.setFont(text(13f));
+        description.setForeground(BODY);
+        description.setBackground(BACKGROUND);
         description.setEditable(false);
         description.setFocusable(false);
         description.setLineWrap(true);
         description.setWrapStyleWord(true);
         description.setBorder(null);
         description.setOpaque(false);
+        description.setColumns(27);
+        description.setRows(calculateRows(message));
 
-        description.setColumns(32);
-        description.setRows(
-                Math.max(2, Math.min(8,
-                        message == null
-                                ? 2
-                                : message.split("\n", -1).length + 1))
-        );
+        content.add(headingLabel, BorderLayout.NORTH);
+        content.add(description, BorderLayout.CENTER);
 
-        panel.add(heading, BorderLayout.NORTH);
-        panel.add(description, BorderLayout.CENTER);
+        return content;
+    }
 
-        return panel;
+    private static int calculateRows(String message) {
+        if (message == null || message.trim().isEmpty()) {
+            return 1;
+        }
+
+        int lines = message.split("\\n", -1).length;
+        return Math.max(1, Math.min(5, lines));
+    }
+
+    private static JPanel createWrapper(JPanel content) {
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.setBackground(BACKGROUND);
+        wrapper.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER, 1),
+                BorderFactory.createEmptyBorder(1, 1, 1, 1)
+        ));
+        wrapper.add(content, BorderLayout.CENTER);
+        return wrapper;
     }
 }

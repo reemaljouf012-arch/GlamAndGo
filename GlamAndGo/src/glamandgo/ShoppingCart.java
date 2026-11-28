@@ -688,6 +688,13 @@ public class ShoppingCart extends JFrame {
 
                 break;
 
+            // My Account Navigation
+
+            case "My Account":
+                new MyAccount().setVisible(true);
+                dispose();
+                break;
+
             default:
 
                 GlamDialog.showMessage(

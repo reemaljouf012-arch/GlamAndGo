@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import java.awt.*;
@@ -405,6 +404,16 @@ public class Employees extends JFrame {
             case "Orders":
 
                 new MyOrders().setVisible(true);
+
+                dispose();
+
+                break;
+
+            // My Account Navigation
+
+            case "My Account":
+
+                new MyAccount().setVisible(true);
 
                 dispose();
 

@@ -2387,6 +2387,12 @@ public class Payment extends JFrame {
 
                 break;
 
+            // My Account Navigation
+            case "My Account":
+                new MyAccount().setVisible(true);
+                dispose();
+                break;
+
             default:
 
                 showPopup(

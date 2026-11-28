@@ -680,6 +680,11 @@ public class AppointmentBooking extends JFrame {
                 dispose();
                 break;
 
+            case "My Account":
+                new MyAccount().setVisible(true);
+                dispose();
+                break;
+
             default:
                 JOptionPane.showMessageDialog(
                         this,

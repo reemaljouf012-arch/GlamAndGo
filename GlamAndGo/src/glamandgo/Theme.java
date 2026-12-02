@@ -172,21 +172,6 @@ public final class Theme {
         return s;
     }
 
-    static Path2D heartShape(float x, float y, float w, float h) {
-        Path2D p = new Path2D.Float();
-
-        p.moveTo(x + w / 2, y + h);
-        p.curveTo(x - w * 0.25f, y + h * 0.45f,
-                x + w * 0.15f, y - h * 0.2f,
-                x + w / 2, y + h * 0.28f);
-        p.curveTo(x + w * 0.85f, y - h * 0.2f,
-                x + w * 1.25f, y + h * 0.45f,
-                x + w / 2, y + h);
-
-        p.closePath();
-        return p;
-    }
-
     // ===================== Small UI helpers =====================
 
     static JPanel vbox() {
@@ -607,10 +592,9 @@ public final class Theme {
         }
     }
 
-    /** Product card image area with badge and heart. */
+    /** Product card image area with badge. */
     static class ProductTile extends JComponent {
         private final Product product;
-        private final Rectangle heart = new Rectangle();
 
         ProductTile(Product product, Runnable onOpen) {
             this.product = product;
@@ -622,12 +606,7 @@ public final class Theme {
             addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (heart.contains(e.getPoint())) {
-                        product.liked = !product.liked;
-                        repaint();
-                    } else {
-                        onOpen.run();
-                    }
+                    onOpen.run();
                 }
             });
         }
@@ -694,20 +673,6 @@ public final class Theme {
                         sh + 14 + (bh - fm.getHeight()) / 2 + fm.getAscent());
             }
 
-            heart.setBounds(w - sh - 48, sh + 12, 34, 30);
-
-            Path2D hs = heartShape(
-                    heart.x + 4, heart.y + 5, 26, 22);
-
-            if (product.liked) {
-                g.setColor(PINK_500);
-                g.fill(hs);
-            } else {
-                g.setColor(PINK_800);
-                g.setStroke(new BasicStroke(1.8f));
-                g.draw(hs);
-            }
-
             g.dispose();
         }
     }
@@ -718,7 +683,6 @@ public final class Theme {
         final String name, desc, category, badge, image;
         final double price, rating;
         final int quantity, salesCount;
-        boolean liked;
 
         Product(String name, String desc, String category,
                 String badge, double price, double rating,

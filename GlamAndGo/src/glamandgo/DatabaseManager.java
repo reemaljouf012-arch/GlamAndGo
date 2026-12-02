@@ -1140,6 +1140,59 @@ public class DatabaseManager {
         ) > 0;
     }
 
+    public static boolean cancelOrder(int orderId, int customerId) throws SQLException {
+        if (orderId <= 0 || customerId <= 0) return false;
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE Orders SET status = 'Cancelled' "
+                        + "WHERE order_id = ? AND customer_id = ? AND status = 'Pending'")) {
+                    setParameters(ps, orderId, customerId);
+                    if (ps.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+                Map<Integer, Integer> items = new TreeMap<>();
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT product_id, quantity FROM Order_Details WHERE order_id = ? FOR UPDATE")) {
+                    ps.setInt(1, orderId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            int qty = rs.getInt("quantity");
+                            if (qty <= 0) throw new SQLException("Invalid order quantity.");
+                            items.merge(rs.getInt("product_id"), qty, Integer::sum);
+                        }
+                    }
+                }
+                if (items.isEmpty()) throw new SQLException("Order has no items.");
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE Products SET quantity = quantity + ?, "
+                        + "sales_count = GREATEST(0, sales_count - ?) WHERE product_id = ?")) {
+                    for (Map.Entry<Integer, Integer> item : items.entrySet()) {
+                        setParameters(ps, item.getValue(), item.getValue(), item.getKey());
+                        if (ps.executeUpdate() != 1) throw new SQLException("Stock restoration failed.");
+                    }
+                }
+                // Card payments are simulated. Unpaid payments are voided as Failed.
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE Payments SET payment_status = CASE "
+                        + "WHEN payment_status = 'Paid' THEN 'Refunded' "
+                        + "WHEN payment_status = 'Pending' THEN 'Failed' "
+                        + "ELSE payment_status END WHERE order_id = ?")) {
+                    ps.setInt(1, orderId);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
     // ===================== Order Details =====================
 
     public static List<Map<String, Object>> getOrderDetails(

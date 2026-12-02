@@ -70,6 +70,7 @@ public class MyOrders extends JFrame {
 
     static class Order {
 
+        final int orderId;
         final String id;
         final LocalDateTime date;
 
@@ -91,6 +92,7 @@ public class MyOrders extends JFrame {
 
         Order(Map<String, Object> row, int customerId) throws SQLException {
             int orderId = number(row, "order_id").intValue();
+            this.orderId = orderId;
             this.id = "ORD-" + orderId;
             Object rawDate = row.get("order_date");
             this.date = rawDate instanceof Timestamp
@@ -1179,13 +1181,34 @@ public class MyOrders extends JFrame {
                     PINK_100
             );
 
-            cancelButton.setEnabled(false);
-            cancelButton.setToolTipText("Order cancellation is not available yet.");
+            cancelButton.addActionListener(e -> cancelOrder(order, cancelButton));
 
             actions.add(cancelButton);
         }
 
         return actions;
+    }
+
+    private void cancelOrder(Order order, PillButton button) {
+        if (!UserAccount.isCustomer() || UserAccount.getCurrentCustomerId() <= 0) return;
+        if (!showStyledDialog("Cancel Order", "Cancel Order?",
+                "Are you sure you want to cancel " + order.id + "?",
+                null, "Keep Order", "Cancel Order")) return;
+        button.setEnabled(false);
+        try {
+            boolean cancelled = DatabaseManager.cancelOrder(
+                    order.orderId, UserAccount.getCurrentCustomerId());
+            refreshOrders();
+            showStyledDialog("Cancel Order", cancelled ? "Order Cancelled" : "Order Unavailable",
+                    cancelled ? "Your order has been cancelled successfully."
+                            : "This order can no longer be cancelled.",
+                    null, null, "Close");
+        } catch (SQLException e) {
+            e.printStackTrace();
+            button.setEnabled(true);
+            showStyledDialog("Database Error", "Unable to Cancel Order",
+                    "Please try again.", null, null, "Close");
+        }
     }
 
     // ===================== Order Details Dialog =====================

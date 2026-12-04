@@ -260,6 +260,16 @@ public class DatabaseManager {
         ) > 0;
     }
 
+    private static void validateCategory(String name, String description)
+            throws SQLException {
+        if (name == null || name.trim().isEmpty() || name.trim().length() > 100) {
+            throw new SQLException("Category name must contain 1 to 100 characters.");
+        }
+        if (description != null && description.length() > 255) {
+            throw new SQLException("Description cannot exceed 255 characters.");
+        }
+    }
+
     // ===================== Service Categories =====================
 
     public static List<Map<String, Object>>
@@ -272,14 +282,47 @@ public class DatabaseManager {
     }
 
     public static boolean addServiceCategory(
-            String name,
-            String description) throws SQLException {
+            String name, String description) throws SQLException {
+        validateCategory(name, description);
+        try {
+            return execute("INSERT INTO Service_Categories "
+                    + "(category_name, description) VALUES (?, ?)",
+                    name.trim(), description) > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {
+                throw new SQLException("Category name already exists.", e);
+            }
+            throw e;
+        }
+    }
 
-        return execute(
-                "INSERT INTO Service_Categories "
-                + "(category_name, description) VALUES (?, ?)",
-                name, description
-        ) > 0;
+    public static boolean updateServiceCategory(
+            int categoryId, String name, String description) throws SQLException {
+        if (categoryId <= 0) return false;
+        validateCategory(name, description);
+        try {
+            return execute("UPDATE Service_Categories SET category_name = ?, "
+                    + "description = ? WHERE category_id = ?",
+                    name.trim(), description, categoryId) > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {
+                throw new SQLException("Category name already exists.", e);
+            }
+            throw e;
+        }
+    }
+
+    public static boolean deleteServiceCategory(int categoryId) throws SQLException {
+        if (categoryId <= 0) return false;
+        try {
+            return execute("DELETE FROM Service_Categories WHERE category_id = ?",
+                    categoryId) > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1451) {
+                throw new SQLException("Cannot delete a category linked to other records.", e);
+            }
+            throw e;
+        }
     }
 
     // ===================== Services =====================
@@ -469,14 +512,47 @@ public class DatabaseManager {
     }
 
     public static boolean addProductCategory(
-            String name,
-            String description) throws SQLException {
+            String name, String description) throws SQLException {
+        validateCategory(name, description);
+        try {
+            return execute("INSERT INTO Product_Categories "
+                    + "(category_name, description) VALUES (?, ?)",
+                    name.trim(), description) > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {
+                throw new SQLException("Category name already exists.", e);
+            }
+            throw e;
+        }
+    }
 
-        return execute(
-                "INSERT INTO Product_Categories "
-                + "(category_name, description) VALUES (?, ?)",
-                name, description
-        ) > 0;
+    public static boolean updateProductCategory(
+            int categoryId, String name, String description) throws SQLException {
+        if (categoryId <= 0) return false;
+        validateCategory(name, description);
+        try {
+            return execute("UPDATE Product_Categories SET category_name = ?, "
+                    + "description = ? WHERE category_id = ?",
+                    name.trim(), description, categoryId) > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {
+                throw new SQLException("Category name already exists.", e);
+            }
+            throw e;
+        }
+    }
+
+    public static boolean deleteProductCategory(int categoryId) throws SQLException {
+        if (categoryId <= 0) return false;
+        try {
+            return execute("DELETE FROM Product_Categories WHERE category_id = ?",
+                    categoryId) > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1451) {
+                throw new SQLException("Cannot delete a category linked to other records.", e);
+            }
+            throw e;
+        }
     }
 
     // ===================== Products =====================
@@ -678,6 +754,21 @@ public class DatabaseManager {
                 + "WHERE service_id = ? AND product_id = ?",
                 serviceId, productId
         ) > 0;
+    }
+
+    public static List<Map<String, Object>> getAllServiceProducts() throws SQLException {
+        return query("SELECT sp.service_id, sp.product_id, s.service_name, "
+                + "p.product_name, s.is_active AS service_active, p.is_active AS product_active "
+                + "FROM Service_Products sp JOIN Services s ON s.service_id = sp.service_id "
+                + "JOIN Products p ON p.product_id = sp.product_id "
+                + "ORDER BY s.service_name, p.product_name");
+    }
+
+    public static boolean updateServiceProduct(int oldService, int oldProduct,
+            int newService, int newProduct) throws SQLException {
+        return execute("UPDATE Service_Products SET service_id = ?, product_id = ? "
+                + "WHERE service_id = ? AND product_id = ?", newService, newProduct,
+                oldService, oldProduct) > 0;
     }
 
     // ===================== Appointments =====================
@@ -1229,7 +1320,7 @@ public class DatabaseManager {
                 "UPDATE Payments SET payment_status = 'Paid' "
                 + "WHERE order_id = ? "
                 + "AND payment_method = 'Cash' "
-                + "AND payment_status = 'Pending'",
+                + "AND payment_status = 'Pending' AND EXISTS (SELECT 1 FROM Orders o WHERE o.order_id=Payments.order_id AND o.status<>'Cancelled')",
                 orderId
         ) > 0;
     }
@@ -1305,6 +1396,51 @@ public class DatabaseManager {
                 + "(SELECT COALESCE(SUM(amount), 0) FROM Payments "
                 + "WHERE payment_status = 'Paid') AS total_revenue"
         );
+    }
+
+
+    // Administrator management
+    public static List<Map<String,Object>> getAllUsers() throws SQLException {
+        return query("SELECT u.user_id,u.full_name,u.email,u.role,c.customer_id,c.phone,c.address FROM Users u LEFT JOIN Customers c ON u.user_id=c.user_id ORDER BY u.user_id");
+    }
+    public static boolean saveCustomerAccount(int id,String name,String email,String password,String phone,String address) throws SQLException {
+        if(name.trim().isEmpty() || !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+") || (id==0 && password.isEmpty())) throw new SQLException("Valid name, email and password required.");
+        try(Connection c=connect()) {
+            c.setAutoCommit(false);
+            try {
+                int uid=id;
+                if(id==0) {
+                    uid=insert(c,"INSERT INTO Users(full_name,email,password,role) VALUES(?,?,?,'CUSTOMER')",name,email.toLowerCase(Locale.ROOT),password);
+                    try(PreparedStatement ps=c.prepareStatement("INSERT INTO Customers(user_id,phone,address) VALUES(?,?,?)")) {setParameters(ps,uid,phone,address);ps.executeUpdate();}
+                } else {
+                    try(PreparedStatement ps=c.prepareStatement("UPDATE Users SET full_name=?,email=?,password=CASE WHEN ?='' THEN password ELSE ? END WHERE user_id=? AND role='CUSTOMER'")) {setParameters(ps,name,email.toLowerCase(Locale.ROOT),password,password,uid);ps.executeUpdate();}
+                    try(PreparedStatement ps=c.prepareStatement("UPDATE Customers SET phone=?,address=? WHERE user_id=?")) {setParameters(ps,phone,address,uid);ps.executeUpdate();}
+                }
+                c.commit();return true;
+            } catch(SQLException|RuntimeException ex){c.rollback();throw ex;}
+        }
+    }
+    public static boolean deleteCustomerAccount(int id) throws SQLException {
+        return execute("DELETE FROM Users WHERE user_id=? AND role='CUSTOMER'",id)>0;
+    }
+    public static List<Map<String,Object>> getAllReviews() throws SQLException {
+        return query("SELECT r.*,u.full_name AS customer_name FROM Reviews r JOIN Customers c ON r.customer_id=c.customer_id JOIN Users u ON c.user_id=u.user_id ORDER BY r.review_id");
+    }
+    public static boolean updateReview(int id,int rating,String comment) throws SQLException {
+        if(rating<1 || rating>5 || comment.trim().isEmpty()) return false;
+        return execute("UPDATE Reviews SET rating=?,comment=? WHERE review_id=?",rating,comment,id)>0;
+    }
+    public static boolean setReviewVisible(int id,boolean visible) throws SQLException {
+        return execute("UPDATE Reviews SET is_visible=? WHERE review_id=?",visible,id)>0;
+    }
+    public static List<Map<String,Object>> getAllOrderDetails() throws SQLException {
+        return query("SELECT od.*,p.product_name FROM Order_Details od JOIN Products p ON od.product_id=p.product_id ORDER BY od.order_id,od.order_detail_id");
+    }
+    public static List<Map<String,Object>> getAllEmployees() throws SQLException {return query("SELECT e.*,c.category_name FROM Employees e JOIN Service_Categories c ON e.category_id=c.category_id ORDER BY employee_id");}
+    public static List<Map<String,Object>> getAllServices() throws SQLException {return query("SELECT s.*,c.category_name FROM Services s JOIN Service_Categories c ON s.category_id=c.category_id ORDER BY service_id");}
+    public static List<Map<String,Object>> getAllProducts() throws SQLException {return query("SELECT p.*,c.category_name FROM Products p JOIN Product_Categories c ON p.category_id=c.category_id ORDER BY product_id");}
+    public static boolean restoreCatalogItem(String type,int id) throws SQLException {
+        switch(type){case "Employees":return execute("UPDATE Employees SET is_active=TRUE WHERE employee_id=?",id)>0;case "Services":return execute("UPDATE Services SET is_active=TRUE WHERE service_id=?",id)>0;case "Products":return execute("UPDATE Products SET is_active=TRUE WHERE product_id=?",id)>0;default:return false;}
     }
 
     // ===================== Test Connection =====================

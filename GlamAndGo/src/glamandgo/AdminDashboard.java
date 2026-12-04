@@ -1,4 +1,3 @@
-
 package glamandgo;
 
 import java.awt.*;
@@ -52,6 +51,14 @@ public class AdminDashboard extends JFrame {
     private final List<Map<String, Object>> serviceRows = new ArrayList<>();
     private final List<Map<String, Object>> productRows = new ArrayList<>();
 
+    private JTable linksTable;
+    private DefaultTableModel linksModel;
+    private final List<Map<String, Object>> linkRows = new ArrayList<>();
+    private JTable categoriesTable;
+    private DefaultTableModel categoriesModel;
+    private JComboBox<String> categoryType;
+    private final List<Map<String, Object>> categoryRows = new ArrayList<>();
+
     private JLabel appointmentsCount;
     private JLabel employeesCount;
     private JLabel servicesCount;
@@ -83,7 +90,7 @@ public class AdminDashboard extends JFrame {
 
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(DARK);
-        sidebar.setPreferredSize(new Dimension(255, 850));
+        sidebar.setMinimumSize(new Dimension(235, 850));
         sidebar.setBorder(new EmptyBorder(30, 20, 25, 20));
 
         JLabel logo = label("Glam & Go", heading(29), PINK_50);
@@ -108,7 +115,14 @@ public class AdminDashboard extends JFrame {
         addNavigationButton("Employees");
         addNavigationButton("Services");
         addNavigationButton("Products");
+        addNavigationButton("Categories");
+        addNavigationButton("Service Products");
 
+        addNavigationButton("Users & Customers");
+        addNavigationButton("Reviews");
+        addNavigationButton("Orders");
+        addNavigationButton("Order Details");
+        addNavigationButton("Payments");
         sidebar.add(Box.createVerticalGlue());
 
         JPanel bottom = new JPanel();
@@ -136,7 +150,11 @@ public class AdminDashboard extends JFrame {
 
         sidebar.add(bottom);
 
-        return sidebar;
+        JScrollPane sideScroll = new JScrollPane(sidebar);
+        sideScroll.setBorder(null);
+        sideScroll.setPreferredSize(new Dimension(255, 850));
+        sideScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        return sideScroll;
     }
 
     private void addNavigationButton(String name) {
@@ -226,6 +244,14 @@ public class AdminDashboard extends JFrame {
         contentPanel.add(buildEmployeesPage(), "Employees");
         contentPanel.add(buildServicesPage(), "Services");
         contentPanel.add(buildProductsPage(), "Products");
+        contentPanel.add(buildCategoriesPage(), "Categories");
+        contentPanel.add(buildLinksPage(), "Service Products");
+        contentPanel.add(buildManagementPage("Users & Customers"), "Users & Customers");
+        contentPanel.add(buildManagementPage("Reviews"), "Reviews");
+        contentPanel.add(buildManagementPage("Orders"), "Orders");
+        contentPanel.add(buildManagementPage("Order Details"), "Order Details");
+        contentPanel.add(buildManagementPage("Payments"), "Payments");
+
     }
 
     private void showPage(String page) {
@@ -233,6 +259,7 @@ public class AdminDashboard extends JFrame {
         cardLayout.show(contentPanel, page);
         pageTitle.setText(page);
 
+        if (managementTables.containsKey(page)) { pageSubtitle.setText("Manage database records."); refreshManagement(page); }
         switch (page) {
 
             case "Overview":
@@ -254,6 +281,16 @@ public class AdminDashboard extends JFrame {
             case "Services":
                 pageSubtitle.setText(
                         "Explore the services offered by your salon.");
+                break;
+
+            case "Service Products":
+                pageSubtitle.setText("Manage products recommended for each service.");
+                refreshLinks();
+                break;
+
+            case "Categories":
+                pageSubtitle.setText("Manage service and product categories.");
+                refreshCategories();
                 break;
 
             case "Products":
@@ -559,6 +596,7 @@ public class AdminDashboard extends JFrame {
         refresh.addActionListener(
                 e -> refreshAppointmentsTable());
 
+        managementButton(actions,"Add Appointment",this::addAdminAppointment);
         actions.add(complete);
         actions.add(cancel);
         actions.add(refresh);
@@ -566,6 +604,19 @@ public class AdminDashboard extends JFrame {
         page.add(actions);
 
         return page;
+    }
+
+
+    private void addAdminAppointment(){
+        try {
+            List<Map<String,Object>> c=DatabaseManager.getCustomers(), e=DatabaseManager.getEmployees(), s=DatabaseManager.getServices();
+            JComboBox<String> cb=linkBox(c,"customer_id","full_name",null), eb=linkBox(e,"employee_id","full_name",null), sb=linkBox(s,"service_id","service_name",null);
+            JTextField date=tf(java.time.LocalDate.now().plusDays(1)),time=tf("10:00");
+            if(!confirmForm(formPanel("Customer",cb,"Specialist",eb,"Service",sb,"Date (YYYY-MM-DD)",date,"Time (HH:MM)",time),"Add Appointment"))return;
+            if(cb.getSelectedIndex()<0||eb.getSelectedIndex()<0||sb.getSelectedIndex()<0){showMessage("Select all items.","Missing Information");return;}
+            boolean ok=DatabaseManager.bookAppointment(num(c.get(cb.getSelectedIndex()).get("customer_id")),num(e.get(eb.getSelectedIndex()).get("employee_id")),num(s.get(sb.getSelectedIndex()).get("service_id")),date.getText().trim(),time.getText().trim());
+            refreshAppointmentsTable();showMessage(ok?"Appointment booked.":"Unavailable time or incompatible service and specialist.",ok?"Success":"Not Saved");
+        }catch(SQLException|java.time.DateTimeException ex){showMessage(ex.getMessage(),"Booking Error");}
     }
 
     private void refreshAppointmentsTable() {
@@ -668,7 +719,7 @@ public class AdminDashboard extends JFrame {
                     "Employee",
                     "Specialty",
                     "Category",
-                    "Phone"
+                    "Phone", "Active"
                 }, 0
         ) {
             @Override
@@ -689,6 +740,7 @@ public class AdminDashboard extends JFrame {
                 () -> deleteEmployee(),
                 () -> refreshCatalog("Employees")
         ));
+        JPanel restoreEmployee=new JPanel(new FlowLayout(FlowLayout.LEFT));restoreEmployee.setOpaque(false);managementButton(restoreEmployee,"Restore Selected",()->restoreItem("Employees",employeesTable,employeeRows,"employee_id"));page.add(restoreEmployee);
 
         return page;
     }
@@ -711,7 +763,7 @@ public class AdminDashboard extends JFrame {
                     "Service",
                     "Category",
                     "Price",
-                    "Duration (min)"
+                    "Duration (min)", "Active"
                 }, 0
         ) {
             @Override
@@ -732,6 +784,7 @@ public class AdminDashboard extends JFrame {
                 () -> deleteService(),
                 () -> refreshCatalog("Services")
         ));
+        JPanel restoreService=new JPanel(new FlowLayout(FlowLayout.LEFT));restoreService.setOpaque(false);managementButton(restoreService,"Restore Selected",()->restoreItem("Services",servicesTable,serviceRows,"service_id"));page.add(restoreService);
 
         return page;
     }
@@ -755,7 +808,7 @@ public class AdminDashboard extends JFrame {
                     "Category",
                     "Price",
                     "Stock",
-                    "Sold"
+                    "Sold", "Active"
                 }, 0
         ) {
             @Override
@@ -779,6 +832,7 @@ public class AdminDashboard extends JFrame {
                 () -> deleteProduct(),
                 () -> refreshCatalog("Products")
         ));
+        JPanel restoreProduct=new JPanel(new FlowLayout(FlowLayout.LEFT));restoreProduct.setOpaque(false);managementButton(restoreProduct,"Restore Selected",()->restoreItem("Products",productsTable,productRows,"product_id"));page.add(restoreProduct);
 
         return page;
     }
@@ -801,6 +855,229 @@ public class AdminDashboard extends JFrame {
 
     private JLabel inventoryLabel(String value) {
         return label(value, text(14), PINK_800);
+    }
+
+    // ===================== Category CRUD =====================
+
+    private JComponent buildCategoriesPage() {
+        JPanel page = pageContainer();
+        page.add(sectionHeader("Category Management",
+                "Add, edit and manage service and product categories."));
+        page.add(Box.createVerticalStrut(20));
+
+        JPanel selector = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        selector.setOpaque(false);
+        categoryType = new JComboBox<>(new String[]{
+            "Service Categories", "Product Categories"});
+        categoryType.setFont(text(14));
+        selector.add(label("Category type", text(14), DARK));
+        selector.add(categoryType);
+        page.add(selector);
+        page.add(Box.createVerticalStrut(15));
+
+        categoriesModel = new DefaultTableModel(
+                new Object[]{"ID", "Category", "Description"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int col) { return false; }
+        };
+        categoriesTable = createTable(categoriesModel);
+        categoriesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        categoriesTable.getColumnModel().getColumn(0).setMaxWidth(80);
+        page.add(buildTablePanel(categoriesTable));
+        page.add(Box.createVerticalStrut(15));
+        page.add(crudActions("Add Category", () -> saveCategory(false),
+                () -> saveCategory(true), this::deleteCategory,
+                this::refreshCategories));
+        categoryType.addActionListener(e -> refreshCategories());
+        return page;
+    }
+
+    private boolean serviceCategorySelected() {
+        return categoryType.getSelectedIndex() == 0;
+    }
+
+    private void refreshCategories() {
+        if (!UserAccount.isAdmin() || categoriesModel == null) return;
+        categoryRows.clear();
+        categoriesModel.setRowCount(0);
+        try {
+            categoryRows.addAll(serviceCategorySelected()
+                    ? DatabaseManager.getServiceCategories()
+                    : DatabaseManager.getProductCategories());
+            for (Map<String, Object> row : categoryRows) {
+                categoriesModel.addRow(new Object[]{row.get("category_id"),
+                    row.get("category_name"), row.get("description")});
+            }
+        } catch (SQLException ex) {
+            databaseError(ex);
+        }
+    }
+
+    private void saveCategory(boolean edit) {
+        if (!UserAccount.isAdmin()) return;
+        boolean service = serviceCategorySelected();
+        Map<String, Object> row = null;
+        if (edit) {
+            int i = selected(categoriesTable, categoryRows.size(), "category");
+            if (i < 0) return;
+            row = categoryRows.get(i);
+        }
+        JTextField name = tf(edit ? row.get("category_name") : "");
+        JTextArea desc = ta(edit ? row.get("description") : "");
+        JPanel form = formPanel("Category name", name,
+                "Description", new JScrollPane(desc));
+        if (!confirmForm(form, edit ? "Edit Category" : "Add Category")) return;
+        String n = name.getText().trim();
+        String d = desc.getText().trim();
+        if (!required(n) || n.length() > 100 || d.length() > 255) {
+            showMessage("Enter a name (1-100 characters) and a description of up to 255 characters.",
+                    "Invalid Information");
+            return;
+        }
+        try {
+            boolean ok;
+            if (edit) {
+                int id = num(row.get("category_id"));
+                ok = service ? DatabaseManager.updateServiceCategory(id, n, d)
+                        : DatabaseManager.updateProductCategory(id, n, d);
+            } else {
+                ok = service ? DatabaseManager.addServiceCategory(n, d)
+                        : DatabaseManager.addProductCategory(n, d);
+            }
+            refreshCategories();
+            showMessage(ok ? "Category saved successfully." : "No category was saved.",
+                    ok ? "Success" : "Not Saved");
+        } catch (SQLException ex) {
+            categoryError(ex);
+        }
+    }
+
+    private void deleteCategory() {
+        if (!UserAccount.isAdmin()) return;
+        int i = selected(categoriesTable, categoryRows.size(), "category");
+        if (i < 0) return;
+        Map<String, Object> row = categoryRows.get(i);
+        boolean service = serviceCategorySelected();
+        if (!GlamDialog.confirm(this, "Delete Category",
+                "Permanently delete " + row.get("category_name") + "?",
+                "Delete", "Cancel")) return;
+        try {
+            int id = num(row.get("category_id"));
+            boolean ok = service ? DatabaseManager.deleteServiceCategory(id)
+                    : DatabaseManager.deleteProductCategory(id);
+            refreshCategories();
+            showMessage(ok ? "Category deleted successfully." : "Category was not deleted.",
+                    ok ? "Success" : "Not Deleted");
+        } catch (SQLException ex) {
+            categoryError(ex);
+        }
+    }
+
+    private void categoryError(SQLException ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException) {
+                int code = ((SQLException) cause).getErrorCode();
+                if (code == 1062) {
+                    showMessage("Category name already exists.", "Duplicate Category");
+                    return;
+                }
+                if (code == 1451) {
+                    showMessage("Cannot delete a category linked to services, employees or products.",
+                            "Category In Use");
+                    return;
+                }
+            }
+        }
+        databaseError(ex);
+    }
+
+    // ===================== Service Products CRUD =====================
+    private JComponent buildLinksPage() {
+        JPanel page = pageContainer();
+        page.add(sectionHeader("Service Products", "Manage recommended products for salon services."));
+        page.add(Box.createVerticalStrut(20));
+        linksModel = new DefaultTableModel(new Object[]{"Service ID", "Service", "Product ID", "Product", "Service Active", "Product Active"}, 0) {
+            @Override public boolean isCellEditable(int row, int col) { return false; }
+        };
+        linksTable = createTable(linksModel);
+        linksTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        page.add(buildTablePanel(linksTable));
+        page.add(Box.createVerticalStrut(15));
+        page.add(crudActions("Add Link", () -> saveLink(false), () -> saveLink(true), this::deleteLink, this::refreshLinks));
+        return page;
+    }
+
+    private void refreshLinks() {
+        if (!UserAccount.isAdmin() || linksModel == null) return;
+        try {
+            List<Map<String, Object>> rows = DatabaseManager.getAllServiceProducts();
+            linkRows.clear();
+            linkRows.addAll(rows);
+            linksModel.setRowCount(0);
+            for (Map<String, Object> r : linkRows) {
+                linksModel.addRow(new Object[]{r.get("service_id"), r.get("service_name"), r.get("product_id"), r.get("product_name"), r.get("service_active"), r.get("product_active")});
+            }
+        } catch (SQLException ex) { databaseError(ex); }
+    }
+
+    private JComboBox<String> linkBox(List<Map<String, Object>> rows, String idKey, String nameKey, Object current) {
+        JComboBox<String> box = new JComboBox<>();
+        int selected = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            Map<String, Object> r = rows.get(i);
+            box.addItem(r.get(nameKey) + " (#" + r.get(idKey) + ")");
+            if (current != null && num(current) == num(r.get(idKey))) selected = i;
+        }
+        box.setSelectedIndex(selected);
+        return box;
+    }
+
+    private void saveLink(boolean edit) {
+        if (!UserAccount.isAdmin()) return;
+        Map<String, Object> old = null;
+        if (edit) {
+            int i = selected(linksTable, linkRows.size(), "link");
+            if (i < 0) return;
+            old = linkRows.get(i);
+        }
+        try {
+            List<Map<String, Object>> services = DatabaseManager.getServices();
+            List<Map<String, Object>> products = DatabaseManager.getProducts();
+            if (services.isEmpty() || products.isEmpty()) {
+                showMessage("Add an active service and product first.", "No Available Items"); return;
+            }
+            JComboBox<String> service = linkBox(services, "service_id", "service_name", edit ? old.get("service_id") : null);
+            JComboBox<String> product = linkBox(products, "product_id", "product_name", edit ? old.get("product_id") : null);
+            if (!confirmForm(formPanel("Service", service, "Product", product), edit ? "Edit Link" : "Add Link")) return;
+            if (service.getSelectedIndex() < 0 || product.getSelectedIndex() < 0) {
+                showMessage("Select a service and product.", "Missing Information"); return;
+            }
+            int sid = num(services.get(service.getSelectedIndex()).get("service_id"));
+            int pid = num(products.get(product.getSelectedIndex()).get("product_id"));
+            if (edit && sid == num(old.get("service_id")) && pid == num(old.get("product_id"))) {
+                showMessage("No changes were made.", "Unchanged"); return;
+            }
+            boolean ok = edit ? DatabaseManager.updateServiceProduct(num(old.get("service_id")), num(old.get("product_id")), sid, pid)
+                    : DatabaseManager.linkServiceProduct(sid, pid);
+            refreshLinks();
+            showMessage(ok ? "Link saved successfully." : "Link was not saved.", ok ? "Success" : "Not Saved");
+        } catch (SQLException ex) {
+            if (ex.getErrorCode() == 1062) showMessage("This service and product are already linked.", "Duplicate Link");
+            else databaseError(ex);
+        }
+    }
+
+    private void deleteLink() {
+        if (!UserAccount.isAdmin()) return;
+        int i = selected(linksTable, linkRows.size(), "link");
+        if (i < 0) return;
+        Map<String, Object> r = linkRows.get(i);
+        if (!GlamDialog.confirm(this, "Delete Link", "Remove the link between " + r.get("service_name") + " and " + r.get("product_name") + "?", "Delete", "Cancel")) return;
+        try {
+            boolean ok = DatabaseManager.unlinkServiceProduct(num(r.get("service_id")), num(r.get("product_id")));
+            refreshLinks();
+            showMessage(ok ? "Link deleted successfully." : "Link was not deleted.", ok ? "Success" : "Not Deleted");
+        } catch (SQLException ex) { databaseError(ex); }
     }
 
     // ===================== CRUD UI Helpers =====================
@@ -925,26 +1202,110 @@ public class AdminDashboard extends JFrame {
     }
 
     private JPanel formPanel(Object... pairs) {
-
-        JPanel p = new JPanel(new GridLayout(0, 2, 8, 8));
-
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(false);
         for (int i = 0; i < pairs.length; i += 2) {
-            p.add(new JLabel(String.valueOf(pairs[i])));
-            p.add((Component) pairs[i + 1]);
+            JLabel caption = label(String.valueOf(pairs[i]), text(14), PINK_900);
+            caption.setAlignmentX(Component.LEFT_ALIGNMENT);
+            JComponent field = (JComponent) pairs[i + 1];
+            field.setAlignmentX(Component.LEFT_ALIGNMENT);
+            field.setFont(text(15));
+            field.setForeground(DARK);
+            field.setBackground(Color.WHITE);
+            javax.swing.border.Border outline = new javax.swing.border.LineBorder(PINK_300, 1, true);
+            if (field instanceof JTextField) {
+                field.setBorder(BorderFactory.createCompoundBorder(outline, new EmptyBorder(8, 12, 8, 12)));
+                field.setPreferredSize(new Dimension(400, 44));
+                field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+            } else if (field instanceof JScrollPane) {
+                JScrollPane scroll = (JScrollPane) field;
+                scroll.setBorder(outline);
+                Component view = scroll.getViewport().getView();
+                if (view instanceof JTextArea) {
+                    JTextArea area = (JTextArea) view;
+                    area.setFont(text(15));
+                    area.setForeground(DARK);
+                    area.setBackground(Color.WHITE);
+                    area.setBorder(new EmptyBorder(10, 13, 10, 13));
+                    area.setCaretColor(PINK_800);
+                }
+                scroll.setPreferredSize(new Dimension(400, 95));
+                scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 95));
+            } else if (field instanceof JComboBox) {
+                field.setBorder(outline);
+                field.setPreferredSize(new Dimension(400, 44));
+                field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+            }
+            p.add(caption);
+            p.add(Box.createVerticalStrut(7));
+            p.add(field);
+            p.add(Box.createVerticalStrut(17));
         }
-
         return p;
     }
 
     private boolean confirmForm(JPanel p, String title) {
-
-        return JOptionPane.showConfirmDialog(
-                this,
-                p,
-                title,
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-        ) == JOptionPane.OK_OPTION;
+        JDialog dialog = new JDialog(this, title, true);
+        dialog.setUndecorated(true);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialog.setResizable(false);
+        final boolean[] confirmed = {false};
+        RoundedPanel container = new RoundedPanel(25, PAGE_BG, false);
+        container.setLayout(new BorderLayout(0, 20));
+        container.setBorder(new EmptyBorder(26, 30, 26, 30));
+        JPanel header = new JPanel();
+        header.setOpaque(false);
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        JPanel brandRow = new JPanel(new BorderLayout());
+        brandRow.setOpaque(false);
+        brandRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        brandRow.add(label("GLAM & GO", text(12), PINK_600), BorderLayout.WEST);
+        PillButton close = new PillButton("X", 14, 10, 5);
+        close.style(PINK_50, PINK_800, null, PINK_200);
+        close.addActionListener(e -> dialog.dispose());
+        brandRow.add(close, BorderLayout.EAST);
+        header.add(brandRow);
+        header.add(Box.createVerticalStrut(16));
+        JLabel titleLabel = label(title, heading(29), DARK);
+        titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        header.add(titleLabel);
+        header.add(Box.createVerticalStrut(6));
+        JLabel subtitle = label(title.startsWith("Edit") ? "Update the information below." : "Enter the information below.", text(14), MUTED);
+        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        header.add(subtitle);
+        header.add(Box.createVerticalStrut(16));
+        JSeparator separator = new JSeparator();
+        separator.setForeground(PINK_200);
+        separator.setAlignmentX(Component.LEFT_ALIGNMENT);
+        header.add(separator);
+        JScrollPane formScroll = new JScrollPane(p);
+        formScroll.setBorder(null);
+        formScroll.setOpaque(false);
+        formScroll.getViewport().setOpaque(false);
+        formScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        formScroll.getVerticalScrollBar().setUnitIncrement(16);
+        formScroll.setPreferredSize(new Dimension(420, Math.min(p.getPreferredSize().height + 8, 420)));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
+        PillButton cancel = new PillButton("Cancel", 14, 22, 12);
+        cancel.style(Color.WHITE, PINK_800, PINK_400, PINK_100);
+        PillButton save = new PillButton(title.startsWith("Edit") ? "Save Changes" : title, 14, 22, 12);
+        save.style(PINK_800, Color.WHITE, null, PINK_900);
+        cancel.addActionListener(e -> dialog.dispose());
+        save.addActionListener(e -> { confirmed[0] = true; dialog.dispose(); });
+        actions.add(cancel);
+        actions.add(save);
+        container.add(header, BorderLayout.NORTH);
+        container.add(formScroll, BorderLayout.CENTER);
+        container.add(actions, BorderLayout.SOUTH);
+        dialog.setContentPane(container);
+        dialog.getRootPane().setDefaultButton(save);
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        return confirmed[0];
     }
 
     // ===================== Employee CRUD =====================
@@ -1452,6 +1813,7 @@ public class AdminDashboard extends JFrame {
 
     // ===================== Refresh Catalog =====================
 
+    private void restoreItem(String page,JTable table,List<Map<String,Object>> rows,String key){int i=selected(table,rows.size(),"record");if(i<0)return;try{DatabaseManager.restoreCatalogItem(page,num(rows.get(i).get(key)));refreshCatalog(page);}catch(SQLException ex){databaseError(ex);}}
     private void refreshCatalog(String page) {
 
         try {
@@ -1461,14 +1823,14 @@ public class AdminDashboard extends JFrame {
                 employeeRows.clear();
                 employeesModel.setRowCount(0);
 
-                employeeRows.addAll(DatabaseManager.getEmployees());
+                employeeRows.addAll(DatabaseManager.getAllEmployees());
 
                 for (Map<String, Object> r : employeeRows) {
                     employeesModel.addRow(new Object[]{
                         r.get("full_name"),
                         r.get("specialty"),
                         r.get("category_name"),
-                        r.get("phone")
+                        r.get("phone"), r.get("is_active")
                     });
                 }
 
@@ -1477,14 +1839,14 @@ public class AdminDashboard extends JFrame {
                 serviceRows.clear();
                 servicesModel.setRowCount(0);
 
-                serviceRows.addAll(DatabaseManager.getServices());
+                serviceRows.addAll(DatabaseManager.getAllServices());
 
                 for (Map<String, Object> r : serviceRows) {
                     servicesModel.addRow(new Object[]{
                         r.get("service_name"),
                         r.get("category_name"),
                         money(r.get("price")),
-                        r.get("duration_minutes")
+                        r.get("duration_minutes"), r.get("is_active")
                     });
                 }
 
@@ -1493,7 +1855,7 @@ public class AdminDashboard extends JFrame {
                 productRows.clear();
                 productsModel.setRowCount(0);
 
-                productRows.addAll(DatabaseManager.getProducts());
+                productRows.addAll(DatabaseManager.getAllProducts());
 
                 int low = 0;
                 int out = 0;
@@ -1513,7 +1875,7 @@ public class AdminDashboard extends JFrame {
                         r.get("category_name"),
                         money(r.get("price")),
                         q,
-                        r.get("sales_count")
+                        r.get("sales_count"), r.get("is_active")
                     });
                 }
 
@@ -1630,6 +1992,79 @@ public class AdminDashboard extends JFrame {
                 message,
                 JOptionPane.INFORMATION_MESSAGE
         );
+    }
+
+
+    private final Map<String,JTable> managementTables = new java.util.HashMap<>();
+    private final Map<String,List<Map<String,Object>>> managementRows = new java.util.HashMap<>();
+    private String[] managementKeys(String page) {
+        switch(page) {
+            case "Users & Customers": return new String[]{"user_id","full_name","email","role","customer_id","phone","address"};
+            case "Reviews": return new String[]{"review_id","customer_name","rating","comment","is_visible","review_date"};
+            case "Orders": return new String[]{"order_id","customer_name","receiving_method","total_amount","status","payment_status","order_date"};
+            case "Order Details": return new String[]{"order_detail_id","order_id","product_name","quantity","unit_price","line_total"};
+            default: return new String[]{"payment_id","order_id","customer_name","amount","payment_method","payment_status","payment_date"};
+        }
+    }
+    private JComponent buildManagementPage(String name) {
+        JPanel page=pageContainer(); page.add(sectionHeader(name,"View and manage database records."));page.add(Box.createVerticalStrut(20));
+        DefaultTableModel model=new DefaultTableModel(managementKeys(name),0){@Override public boolean isCellEditable(int r,int c){return false;}};
+        JTable table=createTable(model);table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);managementTables.put(name,table);
+        page.add(buildTablePanel(table));page.add(Box.createVerticalStrut(15));
+        JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT));actions.setOpaque(false);
+        if(name.equals("Users & Customers") || name.equals("Reviews")) {
+            managementButton(actions,"Add",()->manage(name,"Add"));managementButton(actions,"Edit",()->manage(name,"Edit"));
+            managementButton(actions,name.equals("Reviews")?"Hide / Restore":"Delete",()->manage(name,"Delete"));
+        } else if(name.equals("Orders")) {
+            managementButton(actions,"Update Status",()->manage(name,"Edit"));managementButton(actions,"Cancel Order",()->manage(name,"Delete"));
+        } else if(name.equals("Payments")) managementButton(actions,"Confirm Cash Payment",()->manage(name,"Edit"));
+        managementButton(actions,"Refresh",()->refreshManagement(name));page.add(actions);return page;
+    }
+    private void managementButton(JPanel panel,String title,Runnable action){PillButton b=new PillButton(title,13,18,10);b.style(PINK_800,Color.WHITE,null,PINK_900);b.addActionListener(e->action.run());panel.add(b);}
+    private void refreshManagement(String page){
+        if(!UserAccount.isAdmin())return;
+        try {
+            List<Map<String,Object>> rows;
+            switch(page){case "Users & Customers":rows=DatabaseManager.getAllUsers();break;case "Reviews":rows=DatabaseManager.getAllReviews();break;case "Orders":rows=DatabaseManager.getAllOrders();break;case "Order Details":rows=DatabaseManager.getAllOrderDetails();break;default:rows=DatabaseManager.getPayments();}
+            managementRows.put(page,rows);DefaultTableModel model=(DefaultTableModel)managementTables.get(page).getModel();model.setRowCount(0);
+            for(Map<String,Object> r:rows){Object[] values=java.util.Arrays.stream(managementKeys(page)).map(r::get).toArray();model.addRow(values);}
+        }catch(SQLException ex){databaseError(ex);}
+    }
+    private void manage(String page,String action){
+        if(!UserAccount.isAdmin())return;
+        boolean add=action.equals("Add");Map<String,Object> r=new java.util.HashMap<>();
+        if(!add){List<Map<String,Object>> rows=managementRows.getOrDefault(page,java.util.Collections.emptyList());int i=selected(managementTables.get(page),rows.size(),"record");if(i<0)return;r=rows.get(i);}
+        try {
+            boolean ok=false;
+            if(page.equals("Users & Customers")){
+                if(!add && !"CUSTOMER".equals(r.get("role"))){showMessage("Administrator accounts are protected.","Protected Account");return;}
+                if(action.equals("Delete")){
+                    if(!GlamDialog.confirm(this,"Delete Account","Delete this customer account permanently? Linked records prevent deletion.","Delete","Cancel"))return;
+                    ok=DatabaseManager.deleteCustomerAccount(num(r.get("user_id")));
+                }else{
+                    JTextField name=tf(r.get("full_name")),email=tf(r.get("email")),phone=tf(r.get("phone")),address=tf(r.get("address"));JPasswordField password=new JPasswordField(20);
+                    if(!confirmForm(formPanel("Full name",name,"Email",email,add?"Password":"New password (optional)",password,"Phone",phone,"Address",address),add?"Add Customer":"Edit Customer"))return;
+                    ok=DatabaseManager.saveCustomerAccount(num(r.get("user_id")),name.getText().trim(),email.getText().trim(),new String(password.getPassword()),phone.getText().trim(),address.getText().trim());
+                }
+            }else if(page.equals("Reviews")){
+                if(action.equals("Delete")){
+                    Object v=r.get("is_visible");boolean visible=Boolean.TRUE.equals(v)||num(v)==1;
+                    if(!GlamDialog.confirm(this,"Review Visibility",visible?"Hide this review?":"Restore this review?","Confirm","Cancel"))return;
+                    ok=DatabaseManager.setReviewVisible(num(r.get("review_id")),!visible);
+                }else{
+                    JComboBox<String> rating=new JComboBox<>(new String[]{"1","2","3","4","5"});rating.setSelectedItem(add?"5":String.valueOf(r.get("rating")));JTextArea comment=ta(r.get("comment"));
+                    if(add){List<Map<String,Object>> customers=DatabaseManager.getCustomers();JComboBox<String> customer=linkBox(customers,"customer_id","full_name",null);
+                        if(!confirmForm(formPanel("Customer",customer,"Rating",rating,"Comment",new JScrollPane(comment)),"Add Review"))return;
+                        if(customer.getSelectedIndex()<0)return;
+                        ok=DatabaseManager.addReview(num(customers.get(customer.getSelectedIndex()).get("customer_id")),rating.getSelectedIndex()+1,comment.getText());
+                    }else{if(!confirmForm(formPanel("Rating",rating,"Comment",new JScrollPane(comment)),"Edit Review"))return;ok=DatabaseManager.updateReview(num(r.get("review_id")),rating.getSelectedIndex()+1,comment.getText());}
+                }
+            }else if(page.equals("Orders")){
+                if(action.equals("Delete")){if(!GlamDialog.confirm(this,"Cancel Order","Cancel this pending order and restore stock?","Confirm","Cancel"))return;ok=DatabaseManager.cancelOrder(num(r.get("order_id")),num(r.get("customer_id")));}
+                else{JComboBox<String> status=new JComboBox<>(new String[]{"Processing","Shipped","Ready for Pickup","Delivered","Completed"});if(!confirmForm(formPanel("Status",status),"Edit Order"))return;ok=DatabaseManager.updateOrderStatus(num(r.get("order_id")),String.valueOf(status.getSelectedItem()));}
+            }else if(page.equals("Payments")){if(!GlamDialog.confirm(this,"Confirm Payment","Confirm receipt of cash payment?","Confirm","Cancel"))return;ok=DatabaseManager.confirmCashPayment(num(r.get("order_id")));}
+            refreshManagement(page);refreshStatistics();showMessage(ok?"Record updated successfully.":"No change was made. Check record status.",ok?"Success":"Not Saved");
+        }catch(SQLException ex){showMessage(ex.getErrorCode()==1451?"Cannot delete an account with linked records.":ex.getErrorCode()==1062?"Email already exists.":ex.getMessage(),"Database Error");}
     }
 
     // ===================== Main =====================

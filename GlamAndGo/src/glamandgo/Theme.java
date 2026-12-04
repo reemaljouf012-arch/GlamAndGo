@@ -757,15 +757,92 @@ public final class Theme {
 
         right.setOpaque(false);
 
-        // Search bar removed from the navigation bar.
+        // Keep the Cart icon exactly as it is.
         right.add(new IconButton(true, () -> nav.accept("Cart")));
-        right.add(new IconButton(false, () -> nav.accept("My Account")));
+
+        // My Account is a real JMenu with two JMenuItems.
+        // Its icon keeps the same appearance as the previous account IconButton.
+        JMenuBar accountMenuBar = new JMenuBar();
+        accountMenuBar.setOpaque(false);
+        accountMenuBar.setBorderPainted(false);
+        accountMenuBar.setBorder(null);
+        accountMenuBar.setMargin(new Insets(0, 0, 0, 0));
+        accountMenuBar.setPreferredSize(new Dimension(32, 32));
+
+        JMenu accountMenu = new JMenu();
+        accountMenu.setIcon(new AccountMenuIcon());
+        accountMenu.setToolTipText("My Account");
+        accountMenu.setOpaque(false);
+        accountMenu.setBorderPainted(false);
+        accountMenu.setBorder(null);
+        accountMenu.setMargin(new Insets(0, 0, 0, 0));
+        accountMenu.setPreferredSize(new Dimension(32, 32));
+        accountMenu.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        JMenuItem myAccountItem = new JMenuItem("My Account");
+        myAccountItem.addActionListener(e -> nav.accept("My Account"));
+
+        JMenuItem logoutItem = new JMenuItem("Log Out");
+        logoutItem.addActionListener(e -> {
+            int choice = JOptionPane.showConfirmDialog(
+                    SwingUtilities.getWindowAncestor(accountMenu),
+                    "Are you sure you want to log out?",
+                    "Log Out",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.QUESTION_MESSAGE
+            );
+
+            if (choice == JOptionPane.YES_OPTION) {
+                UserAccount.logout();
+                Window window = SwingUtilities.getWindowAncestor(accountMenu);
+                if (window != null) {
+                    window.dispose();
+                }
+                new LogIn().setVisible(true);
+            }
+        });
+
+        accountMenu.add(myAccountItem);
+        accountMenu.add(logoutItem);
+        accountMenuBar.add(accountMenu);
+        right.add(accountMenuBar);
 
         bar.add(logo, BorderLayout.WEST);
         bar.add(links, BorderLayout.CENTER);
         bar.add(right, BorderLayout.EAST);
 
         return bar;
+    }
+
+    /** Draws the same outline account icon used by the old IconButton. */
+    private static class AccountMenuIcon implements Icon {
+        @Override
+        public int getIconWidth() {
+            return 32;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 32;
+        }
+
+        @Override
+        public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            boolean hover = component instanceof JMenu &&
+                    (((JMenu) component).getModel().isRollover() ||
+                     ((JMenu) component).getModel().isSelected());
+
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(hover ? PINK_300 : PINK_50);
+            g.setStroke(new BasicStroke(2.2f,
+                    BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.translate(x + 2, y + 2);
+            g.draw(new Ellipse2D.Float(8, 2, 12, 12));
+            g.draw(new Arc2D.Float(3, 17, 22, 20, 0, 180, Arc2D.OPEN));
+            g.dispose();
+        }
     }
 
     private static JLabel navLink(String page, Consumer<String> nav) {

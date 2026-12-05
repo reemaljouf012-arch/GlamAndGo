@@ -205,6 +205,7 @@ public class LogIn extends JFrame {
 
             new Home().setVisible(true);
             dispose();
+            AppointmentReminder.start();
         }
     }
 

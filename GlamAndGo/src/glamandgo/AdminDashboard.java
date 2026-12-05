@@ -328,6 +328,8 @@ public class AdminDashboard extends JFrame {
 
     // ===================== Overview =====================
 
+    private final JTextArea upcomingReminders = new JTextArea(5, 40);
+
     private JComponent buildOverviewPage() {
 
         JPanel page = pageContainer();
@@ -398,6 +400,17 @@ public class AdminDashboard extends JFrame {
         page.add(stats);
         page.add(Box.createVerticalStrut(30));
 
+        page.add(label("Upcoming Appointments — Next 24 Hours", heading(23), DARK));
+        upcomingReminders.setEditable(false);
+        upcomingReminders.setFont(text(15));
+        upcomingReminders.setForeground(DARK);
+        upcomingReminders.setBackground(PINK_50);
+        upcomingReminders.setText("Loading appointments...");
+        JScrollPane reminderScroll = new JScrollPane(upcomingReminders);
+        reminderScroll.setPreferredSize(new Dimension(600, 140));
+        reminderScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
+        page.add(reminderScroll);
+        page.add(Box.createVerticalStrut(25));
         JLabel sectionTitle = label("Quick Access", heading(23), DARK);
         page.add(sectionTitle);
         page.add(Box.createVerticalStrut(15));
@@ -513,6 +526,16 @@ public class AdminDashboard extends JFrame {
 
     private void refreshStatistics() {
         if (appointmentsCount == null) return;
+        loadAsync("Upcoming Reminders", () -> AppointmentReminder.upcoming(DatabaseManager.getAllAppointments()), rows -> {
+            StringBuilder details = new StringBuilder();
+            for (Map<String,Object> row : rows) {
+                details.append(row.get("appointment_date")).append("  ").append(row.get("appointment_time"))
+                    .append("  |  ").append(row.get("service_name")).append("  |  ")
+                    .append(row.get("employee_name")).append("  |  ").append(row.get("customer_name")).append('\n');
+            }
+            upcomingReminders.setText(details.length() == 0 ? "No appointments in the next 24 hours." : details.toString());
+            upcomingReminders.setCaretPosition(0);
+        });
         loadAsync("Overview", DatabaseManager::getDashboardStats, stats -> {
             appointmentsCount.setText(String.valueOf(stats.get("total_appointments")));
             employeesCount.setText(String.valueOf(stats.get("total_employees")));

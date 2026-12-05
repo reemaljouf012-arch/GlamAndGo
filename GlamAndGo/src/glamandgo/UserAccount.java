@@ -337,6 +337,8 @@ public class UserAccount {
 
     public static void logout() {
 
+        AppointmentReminder.stop();
+
         currentUserId = 0;
         currentCustomerId = 0;
 

@@ -114,6 +114,7 @@ public class AdminDashboard extends JFrame {
 
         addNavigationButton("Overview");
         addNavigationButton("Analytics");
+        addNavigationButton("Reports");
         addNavigationButton("Appointments");
         addNavigationButton("Employees");
         addNavigationButton("Services");
@@ -244,6 +245,7 @@ public class AdminDashboard extends JFrame {
 
         contentPanel.add(buildOverviewPage(), "Overview");
         contentPanel.add(analytics, "Analytics");
+        contentPanel.add(new ReportsDashboard(), "Reports");
         contentPanel.add(buildAppointmentsPage(), "Appointments");
         contentPanel.add(buildEmployeesPage(), "Employees");
         contentPanel.add(buildServicesPage(), "Services");
@@ -265,6 +267,10 @@ public class AdminDashboard extends JFrame {
 
         if (managementTables.containsKey(page)) { pageSubtitle.setText("Manage database records."); refreshManagement(page); }
         switch (page) {
+
+            case "Reports":
+                pageSubtitle.setText("Export salon reports to Excel or PDF.");
+                break;
 
             case "Analytics":
                 pageSubtitle.setText("Explore sales and booking trends.");

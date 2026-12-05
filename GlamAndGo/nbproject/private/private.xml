@@ -2,28 +2,6 @@
 <project-private xmlns="http://www.netbeans.org/ns/project-private/1">
     <editor-bookmarks xmlns="http://www.netbeans.org/ns/editor-bookmarks/2" lastBookmarkId="0"/>
     <open-files xmlns="http://www.netbeans.org/ns/projectui-open-files/2">
-        <group>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/Theme.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/PaymentCardStore.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/Products.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/ProductDetails.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/UserAccount.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/Home.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/Payment.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/DBConnection.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/MyOrders.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/AppointmentBooking.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/MyAccount.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/LogIn.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/GlamDialog.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/GlamAndGo.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/ShoppingCart.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/DatabaseManager.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/MyAppointments.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/Employees.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/AdminDashboard.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/Services.java</file>
-            <file>file:/C:/Users/Rawann/Documents/GitHub/GlamAndGo-Team/GlamAndGo/src/glamandgo/SignUp.java</file>
-        </group>
+        <group/>
     </open-files>
 </project-private>

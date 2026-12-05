@@ -27,6 +27,9 @@ public class AppointmentBooking extends JFrame {
     private Date selectedDate;
     private JLabel dateLabel;
     private JComboBox<String> timeCombo;
+    private PillButton calendarButton, confirmButton;
+    private boolean bookingInProgress;
+    private JLabel bookingStatus;
 
     private final SimpleDateFormat storageDateFormat =
             new SimpleDateFormat("dd/MM/yyyy", Locale.US);
@@ -146,7 +149,7 @@ public class AppointmentBooking extends JFrame {
         dateLabel.setBackground(Color.WHITE);
         dateLabel.setBorder(new EmptyBorder(10, 14, 10, 14));
 
-        PillButton calendarButton = new PillButton(
+        calendarButton = new PillButton(
                 "Choose Date", 13, 20, 9
         );
 
@@ -179,7 +182,7 @@ public class AppointmentBooking extends JFrame {
         form.add(timeCombo);
         form.add(Box.createVerticalStrut(35));
 
-        PillButton confirmButton = new PillButton(
+        confirmButton = new PillButton(
                 "Confirm Booking", 15, 30, 12
         );
 
@@ -191,6 +194,9 @@ public class AppointmentBooking extends JFrame {
         confirmButton.addActionListener(e -> confirmBooking());
 
         form.add(confirmButton);
+        bookingStatus = label(" ", text(13), PINK_800);
+        bookingStatus.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.add(bookingStatus);
         section.add(form);
 
         return section;
@@ -633,6 +639,7 @@ public class AppointmentBooking extends JFrame {
     // ===================== Booking =====================
 
     private void confirmBooking() {
+        if (bookingInProgress) return;
         int customerId = UserAccount.getCurrentCustomerId();
         if (customerId <= 0) {
             bookingWarning("Please log in as a customer to book an appointment.");
@@ -654,46 +661,101 @@ public class AppointmentBooking extends JFrame {
             return;
         }
 
-        try {
-            int serviceId = 0;
-            int employeeId = 0;
-            int matches = 0;
-            java.util.List<Map<String, Object>> employees = DatabaseManager.getEmployees();
-            for (Map<String, Object> service : DatabaseManager.getServices()) {
-                if (!serviceName.equalsIgnoreCase(String.valueOf(service.get("service_name")))) continue;
-                for (Map<String, Object> employee : employees) {
-                    if (!employeeName.equalsIgnoreCase(String.valueOf(employee.get("full_name")))) continue;
-                    if (((Number) service.get("category_id")).intValue()
-                            != ((Number) employee.get("category_id")).intValue()) continue;
-                    serviceId = ((Number) service.get("service_id")).intValue();
-                    employeeId = ((Number) employee.get("employee_id")).intValue();
-                    matches++;
+        setBookingBusy(true, "Checking availability...");
+        new SwingWorker<int[], Void>() {
+            @Override
+            protected int[] doInBackground() throws SQLException {
+                int serviceId = 0, employeeId = 0, matches = 0;
+                java.util.List<Map<String, Object>> employees = DatabaseManager.getEmployees();
+                for (Map<String, Object> service : DatabaseManager.getServices()) {
+                    if (!serviceName.equalsIgnoreCase(String.valueOf(service.get("service_name")))) continue;
+                    for (Map<String, Object> employee : employees) {
+                        if (!employeeName.equalsIgnoreCase(String.valueOf(employee.get("full_name")))) continue;
+                        if (((Number) service.get("category_id")).intValue()
+                                != ((Number) employee.get("category_id")).intValue()) continue;
+                        serviceId = ((Number) service.get("service_id")).intValue();
+                        employeeId = ((Number) employee.get("employee_id")).intValue();
+                        matches++;
+                    }
                 }
+                if (matches != 1) return new int[]{0, 0};
+                if (!DatabaseManager.isAppointmentAvailable(employeeId, serviceId, date, time)) return null;
+                return new int[]{employeeId, serviceId};
             }
-            if (matches != 1) {
-                bookingWarning("Unable to identify the selected service and employee. Please select them again.");
-                return;
-            }
-            if (!DatabaseManager.isAppointmentAvailable(employeeId, serviceId, date, time)) {
-                bookingWarning("This appointment time is unavailable. Please choose another time.");
-                return;
-            }
-            if (!showConfirmationDialog(displayDate, displayTime)) return;
-            if (!DatabaseManager.bookAppointment(customerId, employeeId, serviceId, date, time)) {
-                bookingWarning("Unable to book this appointment. Please choose another time or service.");
-                return;
-            }
-        } catch (SQLException e) {
-            System.err.println("Booking database error: " + e.getMessage());
-            GlamDialog.showMessage(this, "Database Error",
-                    "Unable to save your appointment. Please try again.",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
 
-        showSuccessDialog();
-        new MyAppointments().setVisible(true);
-        dispose();
+            @Override
+            protected void done() {
+                if (!isDisplayable()) return;
+                try {
+                    int[] ids = get();
+                    if (ids == null) {
+                        bookingWarning("This appointment time is unavailable. Please choose another time.");
+                    } else if (ids[0] == 0) {
+                        bookingWarning("Unable to identify the selected service and employee. Please select them again.");
+                    } else if (showConfirmationDialog(displayDate, displayTime)) {
+                        if (UserAccount.getCurrentCustomerId() != customerId) {
+                            bookingWarning("Your session has changed. Please log in again.");
+                        } else {
+                            saveBooking(customerId, ids[0], ids[1], date, time);
+                            return;
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    bookingError(e);
+                } catch (java.util.concurrent.ExecutionException e) {
+                    bookingError(e.getCause());
+                }
+                setBookingBusy(false, " ");
+            }
+        }.execute();
+    }
+
+    private void saveBooking(int customerId, int employeeId, int serviceId,
+                             String date, String time) {
+        setBookingBusy(true, "Saving appointment...");
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() throws SQLException {
+                return DatabaseManager.bookAppointment(customerId, employeeId, serviceId, date, time);
+            }
+
+            @Override
+            protected void done() {
+                if (!isDisplayable()) return;
+                try {
+                    if (get()) {
+                        showSuccessDialog();
+                        new MyAppointments().setVisible(true);
+                        dispose();
+                        return;
+                    }
+                    bookingWarning("Unable to book this appointment. Please choose another time or service.");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    bookingError(e);
+                } catch (java.util.concurrent.ExecutionException e) {
+                    bookingError(e.getCause());
+                }
+                setBookingBusy(false, " ");
+            }
+        }.execute();
+    }
+
+    private void setBookingBusy(boolean busy, String message) {
+        bookingInProgress = busy;
+        confirmButton.setEnabled(!busy);
+        calendarButton.setEnabled(!busy);
+        timeCombo.setEnabled(!busy);
+        bookingStatus.setText(message);
+        setDefaultCloseOperation(busy ? DO_NOTHING_ON_CLOSE : DISPOSE_ON_CLOSE);
+    }
+
+    private void bookingError(Throwable e) {
+        System.err.println("Booking database error: " + e);
+        GlamDialog.showMessage(this, "Database Error",
+                "Unable to process your appointment. Please try again.",
+                JOptionPane.ERROR_MESSAGE);
     }
 
     private void bookingWarning(String message) {
@@ -704,6 +766,7 @@ public class AppointmentBooking extends JFrame {
     // ===================== Navigation =====================
 
     private void navigate(String page) {
+        if (bookingInProgress) return;
 
         switch (page) {
 

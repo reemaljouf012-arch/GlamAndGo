@@ -503,35 +503,13 @@ public class AdminDashboard extends JFrame {
     }
 
     private void refreshStatistics() {
-
         if (appointmentsCount == null) return;
-
-        try {
-            Map<String, Object> stats = DatabaseManager.getDashboardStats();
-
-            appointmentsCount.setText(
-                    String.valueOf(stats.get("total_appointments")));
-
-            employeesCount.setText(
-                    String.valueOf(stats.get("total_employees")));
-
-            servicesCount.setText(
-                    String.valueOf(stats.get("total_services")));
-
-            productsCount.setText(
-                    String.valueOf(stats.get("total_products")));
-
-        } catch (SQLException ex) {
-
-            for (JLabel value : new JLabel[]{
-                    appointmentsCount, employeesCount,
-                    servicesCount, productsCount
-            }) {
-                value.setText("—");
-            }
-
-            databaseError(ex);
-        }
+        loadAsync("Overview", DatabaseManager::getDashboardStats, stats -> {
+            appointmentsCount.setText(String.valueOf(stats.get("total_appointments")));
+            employeesCount.setText(String.valueOf(stats.get("total_employees")));
+            servicesCount.setText(String.valueOf(stats.get("total_services")));
+            productsCount.setText(String.valueOf(stats.get("total_products")));
+        });
     }
 
     // ===================== Appointments =====================
@@ -620,31 +598,14 @@ public class AdminDashboard extends JFrame {
     }
 
     private void refreshAppointmentsTable() {
-
         if (appointmentsModel == null) return;
-
-        appointmentsModel.setRowCount(0);
-        appointmentIds.clear();
-
-        try {
-            for (Map<String, Object> row : DatabaseManager.getAllAppointments()) {
-
-                appointmentIds.add(
-                        ((Number) row.get("appointment_id")).intValue());
-
-                appointmentsModel.addRow(new Object[]{
-                    row.get("service_name"),
-                    row.get("employee_name"),
-                    row.get("appointment_date"),
-                    row.get("appointment_time"),
-                    row.get("status")
-                });
+        loadAsync("Appointments", DatabaseManager::getAllAppointments, rows -> {
+            appointmentsModel.setRowCount(0); appointmentIds.clear();
+            for (Map<String,Object> row : rows) {
+                appointmentIds.add(num(row.get("appointment_id")));
+                appointmentsModel.addRow(new Object[]{row.get("service_name"),row.get("employee_name"),row.get("appointment_date"),row.get("appointment_time"),row.get("status")});
             }
-
-        } catch (SQLException ex) {
-            databaseError(ex);
-        }
-
+        });
         refreshStatistics();
     }
 
@@ -898,19 +859,12 @@ public class AdminDashboard extends JFrame {
 
     private void refreshCategories() {
         if (!UserAccount.isAdmin() || categoriesModel == null) return;
-        categoryRows.clear();
-        categoriesModel.setRowCount(0);
-        try {
-            categoryRows.addAll(serviceCategorySelected()
-                    ? DatabaseManager.getServiceCategories()
-                    : DatabaseManager.getProductCategories());
-            for (Map<String, Object> row : categoryRows) {
-                categoriesModel.addRow(new Object[]{row.get("category_id"),
-                    row.get("category_name"), row.get("description")});
-            }
-        } catch (SQLException ex) {
-            databaseError(ex);
-        }
+        boolean service = serviceCategorySelected();
+        categoryRows.clear(); categoriesModel.setRowCount(0);
+        loadAsync("Categories", () -> service ? DatabaseManager.getServiceCategories() : DatabaseManager.getProductCategories(), rows -> {
+            categoryRows.addAll(rows);
+            for (Map<String,Object> row : rows) categoriesModel.addRow(new Object[]{row.get("category_id"),row.get("category_name"),row.get("description")});
+        });
     }
 
     private void saveCategory(boolean edit) {
@@ -1009,15 +963,10 @@ public class AdminDashboard extends JFrame {
 
     private void refreshLinks() {
         if (!UserAccount.isAdmin() || linksModel == null) return;
-        try {
-            List<Map<String, Object>> rows = DatabaseManager.getAllServiceProducts();
-            linkRows.clear();
-            linkRows.addAll(rows);
-            linksModel.setRowCount(0);
-            for (Map<String, Object> r : linkRows) {
-                linksModel.addRow(new Object[]{r.get("service_id"), r.get("service_name"), r.get("product_id"), r.get("product_name"), r.get("service_active"), r.get("product_active")});
-            }
-        } catch (SQLException ex) { databaseError(ex); }
+        loadAsync("Service Products", DatabaseManager::getAllServiceProducts, rows -> {
+            linkRows.clear(); linkRows.addAll(rows); linksModel.setRowCount(0);
+            for (Map<String,Object> r : rows) linksModel.addRow(new Object[]{r.get("service_id"),r.get("service_name"),r.get("product_id"),r.get("product_name"),r.get("service_active"),r.get("product_active")});
+        });
     }
 
     private JComboBox<String> linkBox(List<Map<String, Object>> rows, String idKey, String nameKey, Object current) {
@@ -1815,82 +1764,23 @@ public class AdminDashboard extends JFrame {
 
     private void restoreItem(String page,JTable table,List<Map<String,Object>> rows,String key){int i=selected(table,rows.size(),"record");if(i<0)return;try{DatabaseManager.restoreCatalogItem(page,num(rows.get(i).get(key)));refreshCatalog(page);}catch(SQLException ex){databaseError(ex);}}
     private void refreshCatalog(String page) {
-
-        try {
-
+        loadAsync(page, () -> {
+            switch(page){case "Employees":return DatabaseManager.getAllEmployees();case "Services":return DatabaseManager.getAllServices();default:return DatabaseManager.getAllProducts();}
+        }, rows -> {
             if ("Employees".equals(page)) {
-
-                employeeRows.clear();
-                employeesModel.setRowCount(0);
-
-                employeeRows.addAll(DatabaseManager.getAllEmployees());
-
-                for (Map<String, Object> r : employeeRows) {
-                    employeesModel.addRow(new Object[]{
-                        r.get("full_name"),
-                        r.get("specialty"),
-                        r.get("category_name"),
-                        r.get("phone"), r.get("is_active")
-                    });
-                }
-
+                employeeRows.clear();employeeRows.addAll(rows);employeesModel.setRowCount(0);
+                for(Map<String,Object> r:rows) employeesModel.addRow(new Object[]{r.get("full_name"),r.get("specialty"),r.get("category_name"),r.get("phone"),r.get("is_active")});
             } else if ("Services".equals(page)) {
-
-                serviceRows.clear();
-                servicesModel.setRowCount(0);
-
-                serviceRows.addAll(DatabaseManager.getAllServices());
-
-                for (Map<String, Object> r : serviceRows) {
-                    servicesModel.addRow(new Object[]{
-                        r.get("service_name"),
-                        r.get("category_name"),
-                        money(r.get("price")),
-                        r.get("duration_minutes"), r.get("is_active")
-                    });
-                }
-
+                serviceRows.clear();serviceRows.addAll(rows);servicesModel.setRowCount(0);
+                for(Map<String,Object> r:rows) servicesModel.addRow(new Object[]{r.get("service_name"),r.get("category_name"),money(r.get("price")),r.get("duration_minutes"),r.get("is_active")});
             } else if ("Products".equals(page)) {
-
-                productRows.clear();
-                productsModel.setRowCount(0);
-
-                productRows.addAll(DatabaseManager.getAllProducts());
-
-                int low = 0;
-                int out = 0;
-
-                for (Map<String, Object> r : productRows) {
-
-                    int q = num(r.get("quantity"));
-
-                    if (q == 0) {
-                        out++;
-                    } else if (q <= 5) {
-                        low++;
-                    }
-
-                    productsModel.addRow(new Object[]{
-                        r.get("product_name"),
-                        r.get("category_name"),
-                        money(r.get("price")),
-                        q,
-                        r.get("sales_count"), r.get("is_active")
-                    });
-                }
-
-                totalInventory.setText(
-                        "Total products: " + productRows.size());
-
-                lowInventory.setText("Low stock: " + low);
-                outInventory.setText("Out of stock: " + out);
+                productRows.clear();productRows.addAll(rows);productsModel.setRowCount(0);
+                int low=0,out=0;
+                for(Map<String,Object> r:rows){int q=num(r.get("quantity"));if(q==0)out++;else if(q<=5)low++;productsModel.addRow(new Object[]{r.get("product_name"),r.get("category_name"),money(r.get("price")),q,r.get("sales_count"),r.get("is_active")});}
+                totalInventory.setText("Total products: "+rows.size());lowInventory.setText("Low stock: "+low);outInventory.setText("Out of stock: "+out);
             }
-
-            refreshStatistics();
-
-        } catch (SQLException ex) {
-            databaseError(ex);
-        }
+        });
+        refreshStatistics();
     }
 
     private void databaseError(SQLException ex) {
@@ -2022,13 +1912,14 @@ public class AdminDashboard extends JFrame {
     }
     private void managementButton(JPanel panel,String title,Runnable action){PillButton b=new PillButton(title,13,18,10);b.style(PINK_800,Color.WHITE,null,PINK_900);b.addActionListener(e->action.run());panel.add(b);}
     private void refreshManagement(String page){
-        if(!UserAccount.isAdmin())return;
-        try {
-            List<Map<String,Object>> rows;
-            switch(page){case "Users & Customers":rows=DatabaseManager.getAllUsers();break;case "Reviews":rows=DatabaseManager.getAllReviews();break;case "Orders":rows=DatabaseManager.getAllOrders();break;case "Order Details":rows=DatabaseManager.getAllOrderDetails();break;default:rows=DatabaseManager.getPayments();}
-            managementRows.put(page,rows);DefaultTableModel model=(DefaultTableModel)managementTables.get(page).getModel();model.setRowCount(0);
-            for(Map<String,Object> r:rows){Object[] values=java.util.Arrays.stream(managementKeys(page)).map(r::get).toArray();model.addRow(values);}
-        }catch(SQLException ex){databaseError(ex);}
+        if (!UserAccount.isAdmin()) return;
+        loadAsync(page, () -> {
+            switch(page){case "Users & Customers":return DatabaseManager.getAllUsers();case "Reviews":return DatabaseManager.getAllReviews();case "Orders":return DatabaseManager.getAllOrders();case "Order Details":return DatabaseManager.getAllOrderDetails();default:return DatabaseManager.getPayments();}
+        }, rows -> {
+            managementRows.put(page,rows);
+            DefaultTableModel model=(DefaultTableModel)managementTables.get(page).getModel();model.setRowCount(0);
+            for(Map<String,Object> r:rows) model.addRow(java.util.Arrays.stream(managementKeys(page)).map(r::get).toArray());
+        });
     }
     private void manage(String page,String action){
         if(!UserAccount.isAdmin())return;
@@ -2065,6 +1956,32 @@ public class AdminDashboard extends JFrame {
             }else if(page.equals("Payments")){if(!GlamDialog.confirm(this,"Confirm Payment","Confirm receipt of cash payment?","Confirm","Cancel"))return;ok=DatabaseManager.confirmCashPayment(num(r.get("order_id")));}
             refreshManagement(page);refreshStatistics();showMessage(ok?"Record updated successfully.":"No change was made. Check record status.",ok?"Success":"Not Saved");
         }catch(SQLException ex){showMessage(ex.getErrorCode()==1451?"Cannot delete an account with linked records.":ex.getErrorCode()==1062?"Email already exists.":ex.getMessage(),"Database Error");}
+    }
+
+
+    private final Map<String, SwingWorker<?, ?>> loading = new java.util.HashMap<>();
+
+    private <T> void loadAsync(String key, java.util.concurrent.Callable<T> query,
+                               java.util.function.Consumer<T> apply) {
+        SwingWorker<?, ?> previous = loading.get(key);
+        if (previous != null) previous.cancel(true);
+        SwingWorker<T, Void> worker = new SwingWorker<T, Void>() {
+            @Override protected T doInBackground() throws Exception {
+                return query.call();
+            }
+            @Override protected void done() {
+                if (loading.get(key) != this) return;
+                loading.remove(key);
+                if (isCancelled() || !UserAccount.isAdmin()) return;
+                try { apply.accept(get()); }
+                catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+                catch (java.util.concurrent.ExecutionException ex) {
+                    databaseError(new SQLException(ex.getCause()));
+                }
+            }
+        };
+        loading.put(key, worker);
+        worker.execute();
     }
 
     // ===================== Main =====================

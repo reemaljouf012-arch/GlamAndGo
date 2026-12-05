@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.sql.SQLException;
+import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicSliderUI;
@@ -33,6 +33,7 @@ public class Products extends JFrame {
             new ArrayList<>();
 
     private boolean databaseError = false;
+    private boolean loadingProducts = true;
 
     private final List<JCheckBox> categoryBoxes =
             new ArrayList<>();
@@ -81,8 +82,6 @@ public class Products extends JFrame {
 
         add(navbar(this::navigate), BorderLayout.NORTH);
 
-        // Load products from database
-        loadProducts();
 
         FullWidth store = new FullWidth();
 
@@ -112,24 +111,22 @@ public class Products extends JFrame {
 
         add(scroll, BorderLayout.CENTER);
 
-        refresh();
+        loadProducts();
     }
 
     // ===================== Database Products =====================
 
     private void loadProducts() {
-
-        databaseProducts.clear();
-
+        loadingProducts = true;
         databaseError = false;
+        setFiltersEnabled(false);
+        refresh();
 
-        try {
-
-            List<Map<String, Object>> rows =
-                    DatabaseManager.getProducts();
-
-            int highestPrice = MAX_PRICE;
-
+        SwingWorker<List<Product>, Void> worker = new SwingWorker<List<Product>, Void>() {
+            @Override
+            protected List<Product> doInBackground() throws Exception {
+                List<Map<String, Object>> rows = DatabaseManager.getProducts();
+                List<Product> loaded = new ArrayList<>();
             for (Map<String, Object> row : rows) {
 
                 String name =
@@ -172,37 +169,50 @@ public class Products extends JFrame {
                         salesCount
                 );
 
-                databaseProducts.add(product);
+                loaded.add(product);
 
-                highestPrice = Math.max(
-                        highestPrice,
-                        (int) Math.ceil(price)
-                );
+            }
+                return loaded;
             }
 
-            priceSlider.setMaximum(highestPrice);
+            @Override
+            protected void done() {
+                if (!isDisplayable()) return;
+                try {
+                    databaseProducts.clear();
+                    databaseProducts.addAll(get());
+                    int highestPrice = MAX_PRICE;
+                    for (Product product : databaseProducts) {
+                        highestPrice = Math.max(highestPrice, (int) Math.ceil(product.price));
+                    }
+                    priceSlider.setMaximum(highestPrice);
+                    priceSlider.setValue(highestPrice);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    databaseError = true;
+                } catch (ExecutionException e) {
+                    databaseError = true;
+                    System.err.println("Products database error: " + e.getCause());
+                } finally {
+                    loadingProducts = false;
+                    setFiltersEnabled(true);
+                    refresh();
+                }
+                if (databaseError) {
+                    GlamDialog.showMessage(Products.this, "Database Error",
+                            "Unable to load products.\nPlease check the database connection.",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        };
+        worker.execute();
+    }
 
-            priceSlider.setValue(highestPrice);
-
-        } catch (SQLException e) {
-
-            databaseProducts.clear();
-
-            databaseError = true;
-
-            System.err.println(
-                    "Products database error: "
-                    + e.getMessage()
-            );
-
-            GlamDialog.showMessage(
-                    this,
-                    "Database Error",
-                    "Unable to load products.\n"
-                    + "Please check the database connection.",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        }
+    private void setFiltersEnabled(boolean enabled) {
+        for (JCheckBox box : categoryBoxes) box.setEnabled(enabled);
+        priceSlider.setEnabled(enabled);
+        inStockOnly.setEnabled(enabled);
+        sortBox.setEnabled(enabled);
     }
 
     // ===================== Database Helpers =====================
@@ -593,7 +603,9 @@ public class Products extends JFrame {
                 "SAR " + MIN_PRICE
                 + " - " + priceSlider.getValue());
 
-        if (databaseError) {
+        if (loadingProducts) {
+            counter.setText("Loading products...");
+        } else if (databaseError) {
 
             counter.setText(
                     "Unable to load products");

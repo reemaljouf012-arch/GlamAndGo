@@ -1502,4 +1502,28 @@ public class DatabaseManager {
             e.printStackTrace();
         }
     }
+    // Analytics: paid sales, booking status and popular services.
+    public static List<Map<String, Object>> analyticsMonthlySales() throws SQLException {
+        return query("SELECT DATE_FORMAT(p.payment_date, '%Y-%m') AS label, SUM(p.amount) AS value "
+                + "FROM Payments p JOIN Orders o ON o.order_id=p.order_id "
+                + "WHERE p.payment_status='Paid' AND o.status<>'Cancelled' "
+                + "AND p.payment_date >= DATE_FORMAT(CURRENT_DATE - INTERVAL 5 MONTH, '%Y-%m-01') "
+                + "GROUP BY DATE_FORMAT(p.payment_date, '%Y-%m') ORDER BY label");
+    }
+    public static List<Map<String, Object>> analyticsTopProducts() throws SQLException {
+        return query("SELECT CONCAT(p.product_name, ' (#', p.product_id, ')') AS label, SUM(d.quantity) AS value "
+                + "FROM Order_Details d JOIN Products p ON p.product_id=d.product_id "
+                + "JOIN Orders o ON o.order_id=d.order_id WHERE o.status<>'Cancelled' "
+                + "AND EXISTS (SELECT 1 FROM Payments pay WHERE pay.order_id=o.order_id AND pay.payment_status='Paid') "
+                + "GROUP BY p.product_id,p.product_name ORDER BY value DESC,p.product_id LIMIT 5");
+    }
+    public static List<Map<String, Object>> analyticsAppointmentStatus() throws SQLException {
+        return query("SELECT status AS label, COUNT(*) AS value FROM Appointments GROUP BY status");
+    }
+    public static List<Map<String, Object>> analyticsPopularServices() throws SQLException {
+        return query("SELECT CONCAT(s.service_name, ' (#', s.service_id, ')') AS label, COUNT(*) AS value "
+                + "FROM Appointments a JOIN Services s ON s.service_id=a.service_id "
+                + "WHERE a.status<>'Cancelled' GROUP BY s.service_id,s.service_name "
+                + "ORDER BY value DESC,s.service_id LIMIT 5");
+    }
 }

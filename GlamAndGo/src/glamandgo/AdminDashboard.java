@@ -13,6 +13,8 @@ import static glamandgo.Theme.*;
 
 public class AdminDashboard extends JFrame {
 
+    private final AnalyticsDashboard analytics = new AnalyticsDashboard();
+
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(cardLayout);
 
@@ -111,6 +113,7 @@ public class AdminDashboard extends JFrame {
         sidebar.add(Box.createVerticalStrut(14));
 
         addNavigationButton("Overview");
+        addNavigationButton("Analytics");
         addNavigationButton("Appointments");
         addNavigationButton("Employees");
         addNavigationButton("Services");
@@ -240,6 +243,7 @@ public class AdminDashboard extends JFrame {
     private void buildPages() {
 
         contentPanel.add(buildOverviewPage(), "Overview");
+        contentPanel.add(analytics, "Analytics");
         contentPanel.add(buildAppointmentsPage(), "Appointments");
         contentPanel.add(buildEmployeesPage(), "Employees");
         contentPanel.add(buildServicesPage(), "Services");
@@ -261,6 +265,11 @@ public class AdminDashboard extends JFrame {
 
         if (managementTables.containsKey(page)) { pageSubtitle.setText("Manage database records."); refreshManagement(page); }
         switch (page) {
+
+            case "Analytics":
+                pageSubtitle.setText("Explore sales and booking trends.");
+                analytics.refresh();
+                break;
 
             case "Overview":
                 pageSubtitle.setText(

@@ -724,42 +724,51 @@ public final class Theme {
 
     // ===================== Shared Navbar / Footer / Product card =====================
 
-    /**
-     * Native Swing menu bar for every customer JFrame.
-     * Install with: setJMenuBar(navbar(this::navigate));
-     * Navigation callbacks and labels stay exactly the same.
-     */
-    static JMenuBar navbar(Consumer<String> nav) {
-        JMenuBar bar = new JMenuBar();
-        bar.setLayout(new BorderLayout(24, 0));
-        bar.setOpaque(true);
+    /** Top navigation bar. nav receives the page name when something is clicked. */
+    static JPanel navbar(Consumer<String> nav) {
+        JPanel bar = new JPanel(new BorderLayout(24, 0));
+
         bar.setBackground(PINK_900);
         bar.setBorder(new EmptyBorder(0, 40, 0, 40));
-        bar.setBorderPainted(false);
         bar.setPreferredSize(new Dimension(100, 80));
 
-        JMenuItem logo = navigationItem("Glam & Go", heading(32f),
-                () -> nav.accept("Home"));
-        bar.add(logo, BorderLayout.WEST);
+        JLabel logo = label("Glam & Go", heading(32f), PINK_50);
+        logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        JPanel links = new JPanel(new FlowLayout(FlowLayout.CENTER, 30, 26));
+        logo.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                nav.accept("Home");
+            }
+        });
+
+        JPanel links = new JPanel(
+                new FlowLayout(FlowLayout.CENTER, 30, 26));
+
         links.setOpaque(false);
+
         for (String page : new String[]{
                 "Home", "Services", "Products", "Appointments"}) {
-            links.add(navigationItem(page, text(17f), () -> nav.accept(page)));
+            links.add(navLink(page, nav));
         }
-        bar.add(links, BorderLayout.CENTER);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 20));
+        JPanel right = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 14, 20));
+
         right.setOpaque(false);
 
-        JMenuItem cart = navigationItem("", text(17f), () -> nav.accept("Cart"));
-        cart.setIcon(new CartMenuIcon());
-        cart.setToolTipText("Cart");
-        cart.setPreferredSize(new Dimension(32, 32));
-        right.add(cart);
+        // Keep the Cart icon exactly as it is.
+        right.add(new IconButton(true, () -> nav.accept("Cart")));
 
-        // A JMenu is required for the dropdown; its entries are JMenuItems.
+        // My Account is a real JMenu with two JMenuItems.
+        // Its icon keeps the same appearance as the previous account IconButton.
+        JMenuBar accountMenuBar = new JMenuBar();
+        accountMenuBar.setOpaque(false);
+        accountMenuBar.setBorderPainted(false);
+        accountMenuBar.setBorder(null);
+        accountMenuBar.setMargin(new Insets(0, 0, 0, 0));
+        accountMenuBar.setPreferredSize(new Dimension(32, 32));
+
         JMenu accountMenu = new JMenu();
         accountMenu.setIcon(new AccountMenuIcon());
         accountMenu.setToolTipText("My Account");
@@ -772,79 +781,37 @@ public final class Theme {
 
         JMenuItem myAccountItem = new JMenuItem("My Account");
         myAccountItem.addActionListener(e -> nav.accept("My Account"));
+
         JMenuItem logoutItem = new JMenuItem("Log Out");
         logoutItem.addActionListener(e -> {
             int choice = JOptionPane.showConfirmDialog(
                     SwingUtilities.getWindowAncestor(accountMenu),
-                    "Are you sure you want to log out?", "Log Out",
-                    JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+                    "Are you sure you want to log out?",
+                    "Log Out",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.QUESTION_MESSAGE
+            );
+
             if (choice == JOptionPane.YES_OPTION) {
                 UserAccount.logout();
                 Window window = SwingUtilities.getWindowAncestor(accountMenu);
-                if (window != null) window.dispose();
+                if (window != null) {
+                    window.dispose();
+                }
                 new LogIn().setVisible(true);
             }
         });
+
         accountMenu.add(myAccountItem);
         accountMenu.add(logoutItem);
+        accountMenuBar.add(accountMenu);
+        right.add(accountMenuBar);
 
-        // Keep the account icon at the same position as in the original navbar.
-        JMenuBar accountBar = new JMenuBar();
-        accountBar.setOpaque(false);
-        accountBar.setBorderPainted(false);
-        accountBar.setBorder(null);
-        accountBar.setPreferredSize(new Dimension(32, 32));
-        accountBar.add(accountMenu);
-        right.add(accountBar);
+        bar.add(logo, BorderLayout.WEST);
+        bar.add(links, BorderLayout.CENTER);
         bar.add(right, BorderLayout.EAST);
+
         return bar;
-    }
-
-    /** A true JMenuItem, styled to look like the existing text links. */
-    private static JMenuItem navigationItem(String title, Font font, Runnable action) {
-        JMenuItem item = new JMenuItem(title);
-        item.setFont(font);
-        item.setForeground(PINK_50);
-        item.setOpaque(false);
-        item.setContentAreaFilled(false);
-        item.setBorderPainted(false);
-        item.setBorder(null);
-        item.setMargin(new Insets(0, 0, 0, 0));
-        item.setFocusPainted(false);
-        item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        item.addActionListener(e -> action.run());
-        item.addMouseListener(new MouseAdapter() {
-            @Override public void mouseEntered(MouseEvent e) {
-                item.setForeground(PINK_300);
-            }
-            @Override public void mouseExited(MouseEvent e) {
-                item.setForeground(PINK_50);
-            }
-        });
-        return item;
-    }
-
-    /** Same shopping-cart drawing as the original IconButton. */
-    private static class CartMenuIcon implements Icon {
-        @Override public int getIconWidth() { return 32; }
-        @Override public int getIconHeight() { return 32; }
-        @Override public void paintIcon(Component component, Graphics graphics, int x, int y) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(component instanceof JMenuItem &&
-                    ((JMenuItem) component).getModel().isRollover() ? PINK_300 : PINK_50);
-            g.setStroke(new BasicStroke(2.2f,
-                    BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.translate(x + 2, y + 2);
-            Path2D path = new Path2D.Float();
-            path.moveTo(0, 3); path.lineTo(4, 3); path.lineTo(8, 16);
-            path.lineTo(21, 16); path.lineTo(24, 6); path.lineTo(5.5, 6);
-            g.draw(path);
-            g.fill(new Ellipse2D.Float(9, 20, 4, 4));
-            g.fill(new Ellipse2D.Float(18, 20, 4, 4));
-            g.dispose();
-        }
     }
 
     /** Draws the same outline account icon used by the old IconButton. */
@@ -876,6 +843,31 @@ public final class Theme {
             g.draw(new Arc2D.Float(3, 17, 22, 20, 0, 180, Arc2D.OPEN));
             g.dispose();
         }
+    }
+
+    private static JLabel navLink(String page, Consumer<String> nav) {
+        JLabel l = label(page, text(17f), PINK_50);
+
+        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        l.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                l.setForeground(PINK_300);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                l.setForeground(PINK_50);
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                nav.accept(page);
+            }
+        });
+
+        return l;
     }
 
     /** Page footer (dark band). */
